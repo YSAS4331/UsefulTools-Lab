@@ -1,0 +1,193 @@
+{
+  "tools": {
+    "base-converter": {
+      "id": "13f578d1-04c6-4d3c-a12b-550612f58cc4",
+      "genres": [
+        "converter",
+        "developer"
+      ],
+      "title": "進数・基数変換ツール",
+      "description": "2進数・8進数・10進数・16進数など、様々な進数同士を簡単に変換できます。",
+      "url": "/tools/base-converter/",
+      "icon": "hash",
+      "keywords": [
+        "base converter",
+        "number base",
+        "radix",
+        "binary",
+        "octal",
+        "decimal",
+        "hexadecimal",
+        "hex",
+        "bin",
+        "oct",
+        "dec",
+        "number conversion"
+      ]
+    },
+    "character-counter": {
+      "id": "b3fbbf7e-c19a-4fb4-bf5e-fba6c2a3d870",
+      "genres": [
+        "text"
+      ],
+      "title": "文字数カウンター",
+      "description": "文章の文字数・単語数・行数・バイト数などをリアルタイムで確認できます。",
+      "url": "/tools/character-counter/",
+      "icon": "file-text",
+      "keywords": [
+        "character counter",
+        "character count",
+        "word count",
+        "text counter",
+        "letter count",
+        "line count",
+        "paragraph count",
+        "byte count",
+        "UTF-8",
+        "text length"
+      ]
+    },
+    "media-player": {
+      "id": "4e47d96e-bce6-445c-aee0-97d602a93c77",
+      "genres": [
+        "media"
+      ],
+      "title": "メディアプレイヤー",
+      "description": "パソコンやスマホにある音声・動画ファイルをアップロードして、Web上で再生できます。バックグラウンド再生に対応しています。",
+      "url": "/tools/media-player/",
+      "icon": "audio-lines",
+      "keywords": [
+        "media player",
+        "audio player",
+        "video player",
+        "music player",
+        "audio",
+        "video",
+        "MP3",
+        "MP4",
+        "background playback",
+        "media playback"
+      ]
+    },
+    "json-formatter": {
+      "id": "c21f59d3-8a4e-4c8f-bc8d-6b8c1f27e6a1",
+      "genres": [
+        "developer",
+        "text"
+      ],
+      "title": "JSON 整形ツール",
+      "description": "JSONを見やすく整形・圧縮し、構文エラーも確認できます。",
+      "url": "/tools/json-formatter/",
+      "icon": "braces",
+      "keywords": [
+        "JSON",
+        "JSON formatter",
+        "JSON beautifier",
+        "JSON minify",
+        "JSON prettify",
+        "整形",
+        "圧縮",
+        "構文チェック",
+        "parse",
+        "stringify"
+      ]
+    },
+    "web-playground": {
+      "id": "d73a3c8e-5f4b-4c5a-9f1d-2e7b6c8a9014",
+      "genres": [
+        "developer"
+      ],
+      "title": "Web Playground",
+      "description": "HTML・CSS・JavaScriptを複数ファイルで編集し、Import Mapを使ったES Modulesとしてブラウザ上で実行できます。",
+      "url": "/tools/web-playground/",
+      "icon": "code",
+      "keywords": [
+        "HTML playground",
+        "CSS playground",
+        "JavaScript playground",
+        "ESM",
+        "ES Modules",
+        "Import Map",
+        "iframe",
+        "web development",
+        "実験環境",
+        "コード実行"
+      ]
+    },
+    "image-editor": {
+      "id": "a74c2d91-5e83-4b20-9f61-3d8a7c2e5b40",
+      "genres": [
+        "design"
+      ],
+      "title": "画像編集",
+      "description": "画像・テキスト・図形を自由に配置し、名刺やSNSカードなどのデザインも作成できる画像編集ツールです。",
+      "url": "/tools/image-editor/",
+      "icon": "image",
+      "keywords": [
+        "画像編集",
+        "画像加工",
+        "image editor",
+        "photo editor",
+        "PNG",
+        "キャンバス",
+        "テキスト追加",
+        "図形",
+        "名刺",
+        "名刺作成",
+        "business card",
+        "プロフィールカード",
+        "SNSカード",
+        "自己紹介カード"
+      ]
+    },
+    "typing-practice": {
+      "id": "8c1e6c73-5a42-4f19-9b0a-6f2c4d8e1a35",
+      "genres": [
+        "text",
+        "learning"
+      ],
+      "title": "タイピング練習",
+      "description": "日本語のお題をローマ字で入力しながら、語彙やタイピングを楽しく練習できます。",
+      "url": "/tools/typing/",
+      "icon": "keyboard",
+      "keywords": [
+        "typing practice",
+        "typing",
+        "タイピング",
+        "タイピング練習",
+        "ローマ字",
+        "日本語",
+        "語彙",
+        "ことわざ",
+        "四字熟語",
+        "入力練習"
+      ]
+    }
+  },
+  "genres": {
+    "converter": {
+      "label": "変換",
+      "icon": "repeat"
+    },
+    "developer": {
+      "label": "開発",
+      "icon": "code"
+    },
+    "text": {
+      "label": "テキスト",
+      "icon": "file-text"
+    },
+    "media": {
+      "label": "メディア",
+      "icon": "play"
+    },
+    "design": {
+      "label": "デザイン",
+      "icon": "palette"
+    },
+    "learning": {
+      "label": "学習",
+      "icon": "book-open"
+    }
+  }
+}
