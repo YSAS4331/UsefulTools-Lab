@@ -1,0 +1,277 @@
+.tool-container {
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-8);
+  width:100%;
+  max-width:var(--content-width);
+  margin:0 auto;
+}
+
+.tool-header {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:var(--space-3);
+}
+
+.tool-header h1 {
+  display:inline-flex;
+  align-items:center;
+  gap:var(--space-3);
+  min-width:0;
+  margin:0;
+  color:var(--text-primary);
+  font-size:var(--font-size-xl);
+  font-weight:750;
+  line-height:1.25;
+  letter-spacing:-.025em;
+}
+
+.tool-icon {
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 2.25rem;
+  width:2.25rem;
+  height:2.25rem;
+  color:var(--accent);
+}
+
+.tool-name { color:var(--text-primary); }
+
+.tool-lead {
+  max-width:720px;
+  color:var(--text-secondary);
+  font-size:var(--font-size-md);
+  line-height:1.7;
+}
+
+.tool-buttons {
+  display:flex;
+  flex-wrap:nowrap;
+  gap:var(--space-2);
+  width:100%;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.tool-buttons::-webkit-scrollbar { display:none; }
+.tool-buttons button:not(.nostyle) {
+  flex:0 0 auto;
+  min-height:2.5rem;
+  padding:.6rem .9rem;
+  border-radius:var(--radius-md);
+  font-size:var(--font-size-sm);
+  white-space:nowrap;
+}
+.tool-buttons button.tool-favorite.is-favorite:not(#tool button) {
+  border-color:var(--accent-border-strong);
+  background:color-mix(in srgb,var(--accent) 10%,var(--surface));
+  color:var(--accent-strong);
+}
+
+#tool {
+  width:100%;
+  min-width:0;
+  min-height:200px;
+  max-height:calc(90dvh - var(--header-height));
+  padding:var(--space-6);
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-lg);
+  background:var(--surface);
+}
+
+#tool.fullscreen-active {
+  border-radius:0;
+}
+
+.tool-details {
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-4);
+  width:100%;
+  padding:var(--space-8);
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-lg);
+  background:var(--surface);
+  color:var(--text-secondary);
+  font-size:var(--font-size-sm);
+  line-height:1.75;
+}
+
+.tool-details h2,
+.tool-details h3 {
+  color:var(--text-primary);
+  font-weight:700;
+  letter-spacing:-.015em;
+}
+.tool-details h2 {
+  display:flex;
+  align-items:center;
+  gap:var(--space-2);
+  margin:0 0 var(--space-1);
+  font-size:var(--font-size-lg);
+}
+.tool-details h2 i {
+  width:1.2rem;
+  height:1.2rem;
+  color:var(--accent);
+}
+.tool-details h3 {
+  margin-top:var(--space-3);
+  font-size:var(--font-size-md);
+}
+
+@media(max-width:900px) {
+  .tool-container { gap:var(--space-6); }
+}
+
+@media(max-width:600px) {
+  .tool-container { gap:var(--space-5); }
+  .tool-header h1 { gap:var(--space-2); font-size:1.35rem; }
+  .tool-icon { flex-basis:1.9rem; width:1.9rem; height:1.9rem; }
+  .tool-lead { font-size:var(--font-size-sm); }
+  #tool { padding:var(--space-4); border-radius:var(--radius); }
+  .tool-details { padding:var(--space-5); font-size:var(--font-size-sm); }
+  .tool-details h2 { font-size:var(--font-size-md); }
+  .tool-buttons button:not(.nostyle) { min-height:2.35rem; padding:.55rem .75rem; font-size:var(--font-size-xs); }
+}
+
+
+/* Shared tool primary buttons — matched to Image Editor's Export button. */
+#tool button:is(.tool-button-primary,.tool-action-primary) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.4rem;
+  min-height:2.25rem;
+  padding:.4rem .85rem;
+  border:1px solid var(--accent);
+  border-radius:7px;
+  background:var(--accent);
+  color:#fff;
+  font:inherit;
+  font-size:.76rem;
+  font-weight:600;
+  line-height:1.25;
+  cursor:pointer;
+  transition:color 120ms ease,background-color 120ms ease,border-color 120ms ease;
+}
+#tool button:is(.tool-button-primary,.tool-action-primary):hover:not(:disabled) {
+  border-color:color-mix(in srgb,var(--accent) 90%,#000);
+  background:color-mix(in srgb,var(--accent) 90%,#000);
+  color:#fff;
+}
+#tool button:is(.tool-button-primary,.tool-action-primary):active:not(:disabled) { transform:none; }
+#tool button:is(.tool-button-primary,.tool-action-primary):focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+/* Compact square controls for icon-only actions such as Undo and Redo. */
+#tool button.tool-action-icon {
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 2.25rem;
+  width:2.25rem;
+  min-width:2.25rem;
+  height:2.25rem;
+  min-height:2.25rem;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:var(--radius-md);
+  background:transparent;
+  color:var(--text-secondary);
+  box-shadow:none;
+  cursor:pointer;
+  transition:background-color .16s ease,color .16s ease,border-color .16s ease;
+}
+#tool button.tool-action-icon:hover:not(:disabled) {
+  border-color:var(--border-subtle);
+  background:var(--surface-muted);
+  color:var(--text-primary);
+}
+#tool button.tool-action-icon:focus-visible {
+  outline:2px solid var(--accent-strong);
+  outline-offset:2px;
+}
+#tool button.tool-action-icon:disabled {
+  opacity:.35;
+  cursor:not-allowed;
+}
+#tool button.tool-action-icon i {
+  width:1rem;
+  height:1rem;
+}
+
+/* PC recommendation icon inside the shared tooltip component. */
+.tool-header h1 .pc-recommended-badge {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--text-tertiary);
+}
+.tool-header h1 .pc-recommended-badge i {
+  display:block;
+  width:1rem;
+  height:1rem;
+  stroke-width:2;
+}
+
+/* PC-only tool marker and narrow-screen notice. */
+.tool-header h1 .pc-only-badge {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--text-tertiary);
+}
+.tool-header h1 .pc-only-badge i {
+  display:block;
+  width:1rem;
+  height:1rem;
+  stroke-width:2;
+}
+.pc-only-notice {
+  display:none;
+}
+@media(max-width:900px) {
+  .tool-container.pc-only #tool {
+    display:none;
+  }
+  .tool-container.pc-only .pc-only-notice {
+    display:flex;
+    align-items:center;
+    gap:var(--space-3);
+    min-height:120px;
+    padding:var(--space-6);
+    border:1px solid var(--border-color);
+    border-radius:var(--radius-lg);
+    background:var(--surface);
+    color:var(--text-secondary);
+    line-height:1.7;
+  }
+  .tool-container.pc-only .pc-only-notice i {
+    flex:0 0 auto;
+    width:1.5rem;
+    height:1.5rem;
+    color:var(--text-tertiary);
+  }
+  .tool-container.pc-only .pc-only-notice p {
+    margin:0;
+  }
+}
+
+/* Inline code in tool descriptions and documentation. */
+.tool-lead code,
+.tool-details code {
+  display:inline;
+  padding:.12em .38em;
+  border:1px solid var(--border-subtle);
+  border-radius:5px;
+  background:var(--surface-muted);
+  color:var(--text-primary);
+  font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  font-size:.9em;
+  font-weight:550;
+  line-height:inherit;
+  overflow-wrap:anywhere;
+  -webkit-box-decoration-break:clone;
+  box-decoration-break:clone;
+}

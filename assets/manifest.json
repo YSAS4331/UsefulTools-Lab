@@ -1,0 +1,17 @@
+{
+  "short_name": "UsefulTools",
+  "name": "UsefulTools - 日常生活に使える、便利なツール集",
+  "icons": [
+    {
+      "src": "/assets/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#121212",
+  "theme_color": "#000000",
+  "display": "standalone",
+  "scope": "/"
+}

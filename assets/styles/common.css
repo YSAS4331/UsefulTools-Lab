@@ -1,0 +1,161 @@
+:root {
+  --header-height:60px;
+}
+
+* {
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+}
+
+html,body {
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:var(--bg);
+  color:var(--text-primary);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+
+#app {
+  display:flex;
+  height:calc(100dvh - var(--header-height));
+  margin-top:var(--header-height);
+  overflow:hidden;
+}
+
+main {
+  flex:1;
+  width:0;
+  min-width:0;
+  height:100%;
+  min-height:100%;
+  padding:0;
+  overflow-y:auto;
+  background:var(--main-bg,var(--bg));
+  scrollbar-gutter:stable;
+}
+
+/* Page content spacing: keep the homepage full-bleed. */
+main:has(> article > header),
+main:has(> article.tool-container) {
+  padding:clamp(24px,3vw,40px);
+}
+
+a:not(.nostyle) {
+  color:var(--link-color);
+  text-decoration:none;
+}
+a:not(.nostyle):hover { text-decoration:underline; }
+
+button:not(.nostyle):not(#tool button) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-2,8px);
+  min-height:2.75rem;
+  padding:.65rem 1rem;
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-md,var(--radius));
+  background:var(--surface,var(--bg-2));
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  color:var(--text-secondary);
+  font:inherit;
+  font-size:var(--font-size-sm,.875rem);
+  font-weight:600;
+  line-height:1.25;
+  text-decoration:none;
+  cursor:pointer;
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+  user-select:none;
+  -webkit-user-select:none;
+}
+button:not(.nostyle):not(#tool button):hover {
+  border-color:var(--accent-border-strong);
+  background:color-mix(in srgb,var(--accent) 8%,var(--surface,var(--bg-2)));
+  color:var(--accent-strong);
+  box-shadow:none;
+}
+button:not(.nostyle):not(#tool button):active { transform:translateY(1px); }
+button:not(.nostyle):not(#tool button):focus-visible {
+  outline:2px solid var(--accent-strong);
+  outline-offset:2px;
+}
+button:not(.nostyle):not(#tool button):disabled {
+  opacity:.48;
+  cursor:not-allowed;
+  transform:none;
+}
+
+app-sidebar {
+  width:var(--sidebar-width);
+  min-width:0;
+  flex-shrink:0;
+  overflow:hidden;
+  transition:width .25s ease,transform .25s ease;
+}
+@media(min-width:601px) {
+  app-sidebar.collapsed { width:64px; }
+}
+
+.text-gradient {
+  background:var(--text-gradient);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  color:transparent;
+}
+
+@media(max-width:600px) {
+  app-sidebar {
+    position:fixed;
+    top:60px;
+    left:0;
+    z-index:100;
+    width:95vw;
+    height:calc(100dvh - 60px);
+    border-right:1px solid var(--accent-border);
+    box-shadow:var(--glass-inner-shadow);
+    transform:translateX(-100%);
+  }
+  app-sidebar.open { transform:translateX(0); }
+  main {
+    width:100%;
+    scrollbar-gutter:auto;
+  }
+  main:has(> article > header),
+  main:has(> article.tool-container) {
+    padding:24px 16px 48px;
+  }
+  button:not(.nostyle):not(#tool button) {
+    min-height:2.5rem;
+    padding:.6rem .85rem;
+    font-size:var(--font-size-sm,.875rem);
+    gap:var(--space-2,8px);
+  }
+}
+
+/* Accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  html *, html *::before, html *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+html.enhanced-focus :focus-visible {
+  outline: 3px solid var(--accent-strong) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent) !important;
+}
