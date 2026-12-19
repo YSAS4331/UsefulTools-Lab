@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>タイピング練習 - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="日本語のお題をローマ字で入力しながら、語彙やタイピングを練習できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./typing.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script type="module" src="/assets/scripts/router.js"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./typing.js?v=20261220-3"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": false,
+  "pc-recommended": false,
+  "pc-only": true,
+  "components": ["tool-tooltip"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="keyboard"></i><span class="tool-name">タイピング練習</span></h1>
+          <p class="tool-lead">日本語のお題をローマ字で入力しながら、タイピングと語彙を練習できます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+        <section id="tool" class="typing-game" aria-label="Typing Practice">
+          <div class="typing-options">
+            <label class="furigana-option"><input id="furigana-toggle" type="checkbox">ふりがなを表示</label>
+          </div>
+          <canvas id="word-canvas" class="word-canvas" role="application" aria-label="タイピングゲーム。Spaceキーで開始"></canvas>
+          <canvas id="keyboard-canvas" class="keyboard-canvas" aria-hidden="true"></canvas>
+        </section>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>単語・熟語・四字熟語・ことわざなど、さまざまな日本語のお題を通して、タイピングと語彙を一緒に練習できます。入力したローマ字はリアルタイムで反映され、お題の意味も確認できます。</p>
+            <p>「ふりがなを表示」を有効にすると、お題の読み方を表示できます。複数のローマ字入力方式にも対応しています。</p>
+          </section>
+          <section>
+            <h2><i data-lucide="lightbulb"></i>使い方</h2>
+            <p>Spaceキーでゲームを開始し、表示されたお題をローマ字で入力してください。60秒が経過すると結果が表示されます。問題は短いものから段階的に長くなり、結果画面でもう一度Spaceキーを押すと再挑戦できます。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

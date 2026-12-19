@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>進数・基数変換ツール - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="1つの数値を2進数から36進数まで複数の基数へ一括変換できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script src="/assets/scripts/router.js" type="module"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js?v=29f1cb7"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": false,
+  "pc-recommended": false,
+  "components": ["tool-select", "tool-status", "tool-input", "tool-toolbar"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="hash"></i><span class="tool-name">進数・基数変換ツール</span></h1>
+          <p class="tool-lead">どの進数からでも入力でき、ほかの進数へ同時に変換できます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+        <div id="tool" class="base-converter">
+          <section class="results-section" aria-labelledby="results-title">
+            <h2 id="results-title">変換結果</h2>
+            <tool-status id="conversion-message" class="conversion-message" live="polite"></tool-status>
+            <div id="results-list" class="results-list" aria-live="polite"></div>
+            <ui-switch id="group-digits" checked>4桁ごとにスペースで区切る</ui-switch>
+            <tool-toolbar class="add-base-row"><label for="add-base-select">基数を追加</label><tool-select><select id="add-base-select"><option value="4">4進数</option><option value="5">5進数</option><option value="6">6進数</option><option value="7">7進数</option><option value="9">9進数</option><option value="11">11進数</option><option value="12">12進数</option><option value="13">13進数</option><option value="14">14進数</option><option value="15">15進数</option><option value="17">17進数</option><option value="18">18進数</option><option value="19">19進数</option><option value="20">20進数</option><option value="21">21進数</option><option value="22">22進数</option><option value="23">23進数</option><option value="24">24進数</option><option value="25">25進数</option><option value="26">26進数</option><option value="27">27進数</option><option value="28">28進数</option><option value="29">29進数</option><option value="30">30進数</option><option value="31">31進数</option><option value="32">32進数</option><option value="33">33進数</option><option value="34">34進数</option><option value="35">35進数</option></select></tool-select><ui-button id="add-base-button" variant="primary" type="button">追加</ui-button></tool-toolbar>
+          </section>
+          <p class="converter-hint">2～36進数に対応。小数はピリオドで入力できます。</p>
+        </div>
+        <footer class="tool-details">
+          <section><h2><i data-lucide="info"></i>このツールについて</h2><p>1つの数値を、2進数から36進数まで複数の基数へ同時に変換できます。結果の追加・削除にも対応しています。</p><p>計算はブラウザ内で行われ、入力した数値がサーバーへ送信されることはありません。</p></section>
+          <section><h2><i data-lucide="book-open"></i>進数（基数）とは？</h2><p>進数は、数を表現するときに何種類の数字を使うかを表す方式です。普段使う10進数は0～9の10種類、2進数は0と1の2種類を使います。</p><p>16進数では0～9に加えてA～Fを使います。2進数・16進数はコンピューターやプログラミングでよく利用されます。</p></section>
+          <section><h2><i data-lucide="lightbulb"></i>使い方</h2><p>どの進数の入力欄に数値を入力しても、ほかの進数へ自動で変換されます。「追加」から変換先を増やし、各行の削除ボタンから減らせます。</p><p>小数はピリオド（.）で区切って入力してください。変換結果の小数部分は最大16桁まで表示されます。</p></section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

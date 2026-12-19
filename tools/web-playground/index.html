@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>Web Playground - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HTML・CSS・JavaScriptを複数ファイルで編集し、ブラウザ上で実行できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script type="module" src="/assets/scripts/router.js"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": true,
+  "sidebar-swipe": false,
+  "pc-recommended": true,
+  "components": ["tool-tooltip", "tool-status", "tool-toolbar"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="code"></i><span class="tool-name">Web Playground</span></h1>
+          <p class="tool-lead"><code>HTML</code>・<code>CSS</code>・<code>JavaScript</code>を複数ファイルで編集し、ブラウザ標準の<code>ES Modules</code>として実行できる開発環境です。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+        <div id="tool" class="web-playground">
+          <div class="playground-topbar">
+            <div class="playground-project-label"><span class="project-dot"></span><label for="project-root-select">Project</label><select id="project-root-select" aria-label="プロジェクトルート"></select><button type="button" id="add-project-root" title="新しいルートを作成" aria-label="新しいルートを作成"><i data-lucide="plus"></i></button></div>
+            <div class="playground-view-tabs" role="tablist" aria-label="表示切り替え">
+              <button type="button" class="view-tab is-active" data-view="workspace" role="tab" aria-selected="true"><i data-lucide="code-2"></i>Workspace</button>
+              <button type="button" class="view-tab" data-view="preview" role="tab" aria-selected="false"><i data-lucide="play"></i>実行結果</button>
+            </div>
+            <tool-toolbar class="playground-actions">
+              <button type="button" id="run-project" class="primary tool-button-primary"><i data-lucide="play"></i>実行</button>
+            </tool-toolbar>
+          </div>
+          <div class="playground-workspace">
+            <aside class="project-sidebar" aria-label="プロジェクトファイル">
+              <div class="sidebar-heading"><span title="右クリックまたはダブルクリックで名前を変更"><i data-lucide="folder-tree"></i>Explorer</span><div class="explorer-actions"><button type="button" id="add-file" title="新しいファイル" aria-label="新しいファイル"><i data-lucide="file-plus-2"></i></button><button type="button" id="upload-files" title="ファイルをアップロード" aria-label="ファイルをアップロード"><i data-lucide="upload"></i></button><input type="file" id="upload-file-input" multiple hidden><button type="button" id="add-folder" title="新しいフォルダ" aria-label="新しいフォルダ"><i data-lucide="folder-plus"></i></button><button type="button" id="download-project" title="プロジェクトをZIPでダウンロード" aria-label="プロジェクトをZIPでダウンロード"><i data-lucide="download"></i></button></div></div>
+              <div class="file-tabs" id="file-tabs" role="tree"></div>
+            </aside>
+            <section class="editor-pane workspace-view" data-panel="workspace" aria-label="コードエディター">
+              <div class="svg-view-tabs" id="svg-view-tabs" role="tablist" aria-label="SVG表示切り替え" hidden><button type="button" class="svg-view-tab is-active" data-svg-view="code" role="tab" aria-selected="true">エディター</button><button type="button" class="svg-view-tab" data-svg-view="preview" role="tab" aria-selected="false">プレビュー</button></div>
+              <div class="editor-host" id="editor-host"><div class="editor-loading">Editor2を読み込んでいます…</div></div>
+              <div class="editor-status"><span id="active-file-name">index.html</span><span id="editor-status-message">このセッションのみ・保存されません</span></div>
+            </section>
+            <section class="preview-pane preview-view" data-panel="preview" aria-label="実行結果" hidden>
+              <div class="pane-heading">
+                <span><i data-lucide="monitor"></i>プレビュー</span>
+                <button type="button" id="refresh-preview" title="再実行" aria-label="再実行"><i data-lucide="refresh-cw"></i></button>
+              </div>
+              <iframe id="playground-preview" title="実行結果" sandbox="allow-scripts"></iframe>
+              <div class="console-pane">
+                <div class="console-heading"><span><i data-lucide="terminal"></i>Console</span><div class="console-actions"><button type="button" id="toggle-console" title="Consoleを折りたたむ" aria-label="Consoleを折りたたむ" aria-expanded="true" aria-controls="console-output"><i data-lucide="chevron-down"></i></button><button type="button" id="clear-console">クリア</button></div></div>
+                <div id="console-output" role="log" aria-live="polite"><div class="console-empty">実行結果とエラーがここに表示されます。</div></div>
+              </div>
+            </section>
+          </div>
+          <div class="playground-footer"><tool-status id="project-status" live="polite">準備完了</tool-status><span>ES Modules · iframe</span></div>
+        </div>
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>複数の<code>HTML</code>・<code>CSS</code>・<code>JavaScript</code>ファイルを一時的に編集し、ブラウザ標準の<code>ES Modules</code>として実行できます。プロジェクトはメモリ上だけに保持され、ページを離れると破棄されます。ローカルファイル間の<code>import</code>はEditor2のJavaScript ASTから検出し、実行用の<code>Import Map</code>を生成します。HTML属性やCSSの<code>url()</code>・<code>@import</code>に含まれる静的なローカルURLは、実行前に<code>Blob URL</code>へ変換されます。JavaScriptの<code>fetch()</code>と<code>XMLHttpRequest</code>では、相対パス・ルート相対パスに加え、<code>vfs://root-name/path</code>形式で別ルートのファイルも取得できます。</p>
+            <p>コードはプレビュー用iframe内で実行されます。実験用のコードを入力し、信頼できないコードを実行する場合は注意してください。</p>
+          </section>
+          <section>
+            <h2><i data-lucide="lightbulb"></i>使い方</h2>
+            <p>HTML内の<code>&lt;script&gt;</code>要素からJavaScriptを読み込みます。<code>type="module"</code>を指定した外部スクリプトをエントリーポイントとして、ローカルファイルの<code>import</code>を解決する<code>Import Map</code>を自動生成します。<code>&lt;script&gt;</code>要素がなければJavaScriptファイルは実行しません。<code>fetch("./data.json")</code>や<code>XMLHttpRequest</code>で指定した相対パス・ルート相対パスは、現在のルートを参照します。<code>fetch("vfs://api/users.json")</code>のように書くと、<code>api</code>ルート内のファイルを参照できます。外部URLは通常どおり取得します。HTMLの<code>src</code>・<code>poster</code>・<code>srcset</code>、CSSの<code>url()</code>・<code>@import</code>も、実行前にローカルファイルを<code>Blob URL</code>へ変換します。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

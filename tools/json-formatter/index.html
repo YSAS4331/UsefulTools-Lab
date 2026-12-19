@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>JSON 整形ツール - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="JSONを見やすく整形・圧縮し、構文エラーも確認できる無料ツールです。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script type="module" src="/assets/scripts/router.js"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": true,
+  "pc-recommended": true,
+  "components": ["tool-tooltip", "tool-status", "tool-toolbar"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="file-text"></i><span class="tool-name">JSON 整形ツール</span></h1>
+          <p class="tool-lead">JSONを読みやすく整形したり、コンパクトに圧縮したりできます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool" class="json-formatter">
+          <tool-toolbar class="formatter-toolbar">
+            <ui-switch id="sort-keys">キーをアルファベット順にする</ui-switch>
+          </tool-toolbar>
+
+          <div class="json-panels">
+            <section class="json-panel">
+              <div class="panel-heading">
+                <span class="panel-title">入力 JSON</span>
+              </div>
+              <com-editor id="json-input" lang="json" tab="2" placeholder='{"name":"UsefulTools","active":true}'></com-editor>
+            </section>
+            <section class="json-panel">
+              <div class="panel-heading">
+                <span class="panel-title">結果</span>
+              </div>
+              <com-editor id="json-output" lang="json" tab="2" readonly placeholder="整形結果がここに表示されます。"></com-editor>
+            </section>
+          </div>
+
+          <div class="formatter-actions">
+            <ui-button type="button" variant="primary" id="format-json">整形する</ui-button>
+            <ui-button type="button" variant="secondary" id="minify-json">圧縮する</ui-button>
+            <tool-status id="json-status" live="polite">JSONを入力してください。</tool-status>
+          </div>
+        </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>JSONを解析して、インデント付きの見やすい形式に整形したり、余分な空白や改行を取り除いて圧縮したりできます。</p>
+            <p>構文が正しくない場合はエラーを表示します。キーの並び替えを有効にすると、オブジェクトのキーを再帰的にアルファベット順に並べ替えます。</p>
+            <p>処理はすべてブラウザ内で行われます。入力したJSONがサーバーへ送信されることはありません。</p>
+          </section>
+          <section>
+            <h2><i data-lucide="lightbulb"></i>使い方</h2>
+            <p>左側にJSONを貼り付け、「整形する」または「圧縮する」を押してください。必要に応じてキーの並び順を切り替えられます。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

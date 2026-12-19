@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>文字数カウンター - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="文章の文字数・単語数・行数・バイト数などをリアルタイムで確認できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script src="/assets/scripts/router.js" type="module"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "pc-recommended": false,
+  "components": ["tool-status", "tool-textarea", "tool-toolbar"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="file-text"></i><span class="tool-name">文字数カウンター</span></h1>
+          <p class="tool-lead">文章を入力すると、文字数や単語数などをリアルタイムで集計します。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool" class="character-counter">
+          <section class="editor-section" aria-label="文章入力">
+            <div class="editor-heading">
+              <label for="counter-input">テキスト</label>
+              <tool-toolbar class="editor-actions">
+                <ui-button type="button" variant="subtle" id="copy-text"><i data-lucide="copy"></i>コピー</ui-button>
+                <ui-button type="button" variant="subtle" id="clear-text"><i data-lucide="trash"></i>クリア</ui-button>
+              </tool-toolbar>
+            </div>
+            <tool-textarea>
+              <textarea id="counter-input" placeholder="ここに文章を入力、または貼り付けてください。" spellcheck="false"></textarea>
+            </tool-textarea>
+            <div class="editor-footer">
+              <tool-status id="input-status" live="polite">入力待ち</tool-status>
+              <span id="byte-count">0 bytes</span>
+            </div>
+          </section>
+
+          <section class="statistics-section" aria-label="集計結果">
+            <div class="statistics-heading">
+              <h2>集計結果</h2>
+              <span>リアルタイム更新</span>
+            </div>
+            <div class="statistics-grid">
+              <div class="stat-card stat-primary"><span>文字数</span><strong id="characters">0</strong><small>空白・改行を含む</small></div>
+              <div class="stat-card"><span>空白を除く</span><strong id="characters-no-space">0</strong><small>スペース・改行を除外</small></div>
+              <div class="stat-card"><span>単語数</span><strong id="words">0</strong><small>日本語・英語に対応</small></div>
+              <div class="stat-card"><span>行数</span><strong id="lines">0</strong><small>改行で区切った行</small></div>
+              <div class="stat-card"><span>段落数</span><strong id="paragraphs">0</strong><small>空行で区切った段落</small></div>
+              <div class="stat-card"><span>バイト数</span><strong id="bytes">0</strong><small>UTF-8換算</small></div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>入力した文章の文字数、空白を除いた文字数、単語数、行数、段落数、UTF-8でのバイト数をリアルタイムで数えます。</p>
+            <p>文字数は絵文字や結合文字もできるだけ人が認識する1文字単位で数えます。単語数は日本語などの分かち書きに対応したブラウザ機能を利用します。</p>
+            <p>入力内容はブラウザ内で処理され、サーバーへ送信されません。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,63 @@
+#tool.typing-game {
+  max-height: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+.word-canvas,
+.keyboard-canvas {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  outline: none;
+}
+.word-canvas {
+  height: 330px;
+}
+.keyboard-canvas {
+  height: 240px;
+  border: 0;
+}
+@media(max-width:560px) {
+  .word-canvas { height: 310px; }
+  .keyboard-canvas { height: 170px; }
+}
+
+.typing-description {
+  margin: 6px 0 16px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.typing-options {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+.furigana-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.furigana-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}

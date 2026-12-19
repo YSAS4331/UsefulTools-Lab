@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>画像編集 - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="画像・テキスト・図形を自由に配置。名刺やSNSカードなど、さまざまなデザインを作成できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script type="module" src="/assets/scripts/router.js"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span><span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": true,
+  "sidebar-swipe": false,
+  "pc-recommended": true,
+  "components": ["tool-tooltip", "tool-status", "tool-toolbar"]
+}
+      </script>
+      <article class="tool-container image-editor-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="image"></i><span class="tool-name">画像編集</span></h1>
+          <p class="tool-lead">画像・テキスト・図形を組み合わせて、名刺やSNSカードなどのデザインを作成できます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool" class="image-editor">
+          <header class="editor-menubar">
+            <div class="editor-brand">
+              <div class="editor-document-title"><strong>画像編集</strong><span>Untitled design</span></div>
+            </div>
+            <div class="editor-document-actions">
+              <tool-status id="editor-status" live="polite">キャンバスを準備しています</tool-status>
+              <tool-toolbar class="editor-action-group">
+                <button id="editor-undo" class="nostyle tool-action-icon" type="button" disabled aria-label="元に戻す" title="元に戻す (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
+                <button id="editor-redo" class="nostyle tool-action-icon" type="button" disabled aria-label="やり直す" title="やり直す (Ctrl+Shift+Z)"><i data-lucide="redo-2"></i></button>
+                <span class="editor-action-divider"></span>
+                <button class="editor-panel-toggle nostyle" id="toggle-layers" type="button" aria-pressed="false" aria-label="レイヤーパネル" title="レイヤーパネル"><i data-lucide="layers"></i></button>
+                <button class="editor-panel-toggle nostyle" id="toggle-properties" type="button" aria-pressed="false" aria-label="プロパティパネル" title="プロパティ"><i data-lucide="sliders-horizontal"></i></button>
+                <span class="editor-action-divider"></span>
+                <button id="editor-fullscreen" class="nostyle editor-icon-action" type="button" aria-label="全画面表示" title="全画面表示"><i data-lucide="maximize-2"></i></button>
+                <details class="editor-settings">
+                  <summary aria-label="設定" title="設定"><i data-lucide="settings"></i></summary>
+                  <div class="editor-settings-panel">
+                    <h2>設定</h2>
+                    <label class="editor-setting-option">
+                      <input id="setting-preserve-aspect-ratio" type="checkbox" checked>
+                      <span>サイズ変更時に縦横比を維持</span>
+                    </label>
+                    <p>Shiftキーを押している間は、この設定と逆の動作になります。</p>
+                    <div class="editor-shortcuts">
+                      <h3>キーボードショートカット</h3>
+                      <dl>
+                        <div><dt>元に戻す</dt><dd>Ctrl / ⌘ + Z</dd></div>
+                        <div><dt>やり直す</dt><dd>Ctrl / ⌘ + Shift + Z</dd></div>
+                        <div><dt>すべて選択</dt><dd>Ctrl / ⌘ + A</dd></div>
+                        <div><dt>コピー / 貼り付け</dt><dd>Ctrl / ⌘ + C / V</dd></div>
+                        <div><dt>複製</dt><dd>Ctrl / ⌘ + D</dd></div>
+                        <div><dt>グループ化</dt><dd>Ctrl / ⌘ + G</dd></div>
+                        <div><dt>グループ解除</dt><dd>Ctrl / ⌘ + Shift + G</dd></div>
+                        <div><dt>PNGを書き出す</dt><dd>Ctrl / ⌘ + S</dd></div>
+                        <div><dt>テキストを追加</dt><dd>T</dd></div>
+                        <div><dt>長方形を追加</dt><dd>R</dd></div>
+                        <div><dt>選択項目を削除</dt><dd>Delete</dd></div>
+                        <div><dt>選択を解除</dt><dd>Esc</dd></div>
+                      </dl>
+                    </div>
+                  </div>
+                </details>
+                <button id="editor-reset" class="nostyle editor-icon-action" type="button" aria-label="リセット" title="リセット"><i data-lucide="rotate-ccw"></i></button>
+                <ui-menu class="editor-export-menu">
+                  <button slot="trigger" id="editor-export" type="button" class="nostyle editor-primary"><i data-lucide="download"></i><span>書き出す</span><i data-lucide="chevron-down"></i></button>
+                  <div slot="menu" id="editor-export-options" class="editor-export-options">
+                    <button id="editor-export-png" class="nostyle" type="button"><i data-lucide="image"></i><span>PNG形式</span></button>
+                    <button id="editor-export-svg" class="nostyle" type="button"><i data-lucide="file-code-2"></i><span>SVG形式</span></button>
+                  </div>
+                </ui-menu>
+                
+                <button id="editor-apply" type="button" class="editor-primary tool-button-primary tool-action-primary" hidden><i data-lucide="check"></i> 元のツールに適用</button>
+              </tool-toolbar>
+            </div>
+          </header>
+
+          <div class="editor-body" id="editor-body">
+            <aside class="editor-toolbar" aria-label="編集ツール">
+              <div class="editor-tool-group">
+                
+                <label class="editor-tool-button nostyle" for="image-file" title="画像を追加">
+                  <i data-lucide="image-plus"></i>
+                </label>
+                <input id="image-file" type="file" accept="image/*,.svg,image/svg+xml" hidden>
+                <button class="editor-tool-button nostyle" id="add-text" type="button" title="テキストを追加">
+                  <i data-lucide="type"></i>
+                </button>
+                <button class="editor-tool-button nostyle" id="add-rect" type="button" title="長方形：ドラッグして描画" aria-label="長方形" aria-pressed="false">
+                  <i data-lucide="square"></i>
+                </button>
+                <button class="editor-tool-button nostyle" id="ellipse-tool" type="button" title="円・楕円：ドラッグして描画" aria-label="円・楕円" aria-pressed="false">
+                  <i data-lucide="circle"></i>
+                </button>
+                <button class="editor-tool-button nostyle" id="freehand-tool" type="button" title="フリーハンド" aria-label="フリーハンド" aria-pressed="false">
+                  <i data-lucide="pencil"></i>
+                </button>
+              </div>
+              <div class="editor-tool-separator"></div>
+              <div class="editor-tool-group">
+                
+                <button class="editor-tool-button nostyle is-active" id="select-tool" type="button" title="選択ツール" aria-label="選択ツール" aria-pressed="true">
+                  <i data-lucide="mouse-pointer-2"></i>
+                </button>
+                <button class="editor-tool-button nostyle" id="group-items" type="button" disabled title="選択したレイヤーをグループ化" aria-label="グループ化">
+                  <i data-lucide="group"></i>
+                </button>
+                <button class="editor-tool-button nostyle" id="ungroup-items" type="button" disabled title="グループを解除" aria-label="グループ解除">
+                  <i data-lucide="ungroup"></i>
+                </button>
+                <button class="editor-tool-button editor-danger-tool nostyle" id="delete-item" type="button" disabled title="選択項目を削除">
+                  <i data-lucide="trash-2"></i>
+                </button>
+              </div>
+
+            </aside>
+
+            <section class="editor-workspace" aria-label="編集キャンバス">
+              <div class="canvas-heading">
+                <div><span class="canvas-heading-title">キャンバス</span><span class="canvas-heading-meta" id="canvas-dimensions">1200 × 750 px</span></div>
+                <div class="canvas-heading-tools">
+                  <div class="canvas-size-controls" id="canvas-size-controls" role="group" aria-label="キャンバスサイズ">
+                    <label>幅 <input id="canvas-width" type="number" min="1" max="10000" value="1200" inputmode="numeric"> px</label>
+                    <span>×</span>
+                    <label>高さ <input id="canvas-height" type="number" min="1" max="10000" value="750" inputmode="numeric"> px</label>
+                    <button id="apply-canvas-size" type="button">適用</button>
+                  </div>
+                  <div class="canvas-zoom-controls" role="group" aria-label="キャンバスのズーム">
+                    <button class="nostyle zoom-control" id="zoom-out" type="button" aria-label="縮小" title="縮小">−</button>
+                    <button class="nostyle zoom-value" id="zoom-reset" type="button" title="クリックで100%に戻す">100%</button>
+                    <button class="nostyle zoom-control" id="zoom-in" type="button" aria-label="拡大" title="拡大">+</button>
+                  </div>
+                  <span class="canvas-hint">空白からドラッグで範囲選択 · 選択物をドラッグで移動 · Shift+クリックで追加選択</span>
+                </div>
+              </div>
+              <div class="canvas-stage">
+                <div class="canvas-board">
+                  <canvas id="editor-canvas" width="1200" height="750" aria-label="画像編集キャンバス"></canvas>
+                </div>
+              </div>
+              <footer class="editor-statusbar">
+                <span><i data-lucide="info"></i> 編集内容はこのブラウザ内で処理されます</span>
+                <span id="canvas-export-dimensions">PNG · 1200 × 750</span>
+              </footer>
+            </section>
+
+            <aside class="editor-inspector" id="editor-inspector" aria-label="編集パネル" hidden>
+              <section class="inspector-section editor-layers" id="layers-panel" hidden>
+                <div class="inspector-heading"><h2>レイヤー</h2><span id="layer-count">0</span></div>
+                <div id="layer-list" class="layer-list" aria-live="polite"><p class="panel-empty">レイヤーはありません</p></div>
+              </section>
+              <section class="inspector-section editor-properties" id="properties-panel" aria-label="選択中のアイテム" hidden>
+                <div class="inspector-heading"><h2>プロパティ</h2></div>
+                <div id="background-properties">
+                  <p class="panel-empty">レイヤー未選択時はキャンバスの背景を編集できます。</p>
+                  <div class="property-group"><h3>キャンバス</h3>
+                    <label class="property-field">背景色<input id="background-color" type="color" value="#ffffff" aria-label="キャンバス背景色"></label>
+                  </div>
+                </div>
+                <div id="item-properties" hidden>
+                <div class="property-group">
+                  <h3>基本</h3>
+                  <label class="property-field">名前<input id="property-name" type="text" disabled></label>
+                  <label class="property-field">テキスト<textarea id="property-text" rows="4" disabled></textarea></label>
+                  <p id="text-selection-info" class="text-selection-info" aria-live="polite">文字を選択すると、選択範囲に書式を適用できます。</p>
+                </div>
+                <div class="property-group">
+                  <h3>書式</h3>
+                  <label class="property-check"><input id="property-bold" type="checkbox" disabled><span>太字</span></label>
+                  <label class="property-check"><input id="property-italic" type="checkbox" disabled><span>斜体</span></label>
+                </div>
+                <div class="property-group">
+                  <h3>塗り</h3>
+                  <label class="property-field">色<input id="property-color" type="color" value="#16845b" disabled></label>
+                  <label class="property-field">背景色<input id="property-background-color" type="color" value="#ffffff" disabled></label>
+                  <label class="property-check"><input id="property-background-enabled" type="checkbox" disabled><span>背景色を使用</span></label>
+                  <label class="property-check"><input id="property-gradient" type="checkbox" disabled><span>グラデーションを使用</span></label>
+                  <label class="property-field">終了色<input id="property-gradient-color" type="color" value="#ffffff" disabled></label>
+                  <label class="property-field">方向<select id="property-gradient-direction" disabled><option value="0">左 → 右</option><option value="45">左上 → 右下</option><option value="90">上 → 下</option><option value="135">右上 → 左下</option><option value="180">右 → 左</option><option value="225">右下 → 左上</option><option value="270">下 → 上</option><option value="315">左下 → 右上</option><option value="custom">カスタム</option></select></label>
+                  <label class="property-field">角度 <output id="property-gradient-angle-value">0°</output><input id="property-gradient-angle" type="range" min="0" max="360" value="0" disabled></label>
+                </div>
+                <div class="property-group"><h3>枠線</h3>
+                  <label class="property-field">色<input id="property-stroke-color" type="color" value="#17212b" disabled></label>
+                  <label class="property-field">太さ <output id="property-stroke-width-value">0 px</output><input id="property-stroke-width" type="range" min="0" max="30" value="0" disabled></label>
+                </div>
+                <div class="property-group">
+                  <h3>調整</h3>
+                  <label class="property-field">サイズ<input id="property-size" type="range" min="12" max="180" value="48" disabled></label>
+                  <label class="property-field">不透明度 <output id="property-opacity-value">100%</output><input id="property-opacity" type="range" min="0" max="100" value="100" disabled></label>
+                </div></div>
+              </section>
+            </aside>
+          </div>
+        <ui-overlay id="unsaved-changes-overlay" label="未保存の変更">
+          <p>編集内容が保存されていません。このページを離れると変更内容は失われます。</p>
+          <div class="unsaved-changes-actions">
+            <ui-button id="stay-editor" variant="secondary">編集を続ける</ui-button>
+            <ui-button id="leave-editor" variant="primary">ページを離れる</ui-button>
+          </div>
+        </ui-overlay>
+
+        </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>画像・テキスト・図形をレイヤーとして編集し、PNG・SVG形式で書き出せます。キャンバスサイズを自由に設定できるため、名刺やプロフィールカードなど、用途に合わせたデザインも作成できます。</p>
+            <p>編集処理はブラウザ内で行われます。画像がサーバーへアップロードされることはありません。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

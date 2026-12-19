@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>メディアプレイヤー - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="端末内の音声・動画ファイルをブラウザ上で再生できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script src="/assets/scripts/router.js" type="module"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": true,
+  "sidebar-swipe": false,
+  "pc-recommended": false,
+  "components": ["tool-tabs", "icon-button", "tool-toolbar", "tool-select"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="audio-lines"></i><span class="tool-name">メディアプレイヤー</span></h1>
+          <p class="tool-lead">端末内の音声・動画ファイルをブラウザ上で再生できます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool" class="media-tool">
+          <input type="file" id="upload-file" accept="audio/*,video/*,.lrc" hidden multiple>
+          <input type="file" id="upload-artwork-file" accept="image/*" hidden multiple>
+            <div class="player-layout">
+              <section class="player-main" aria-label="再生中のメディア">
+                <div class="media-stage" id="media-stage">
+                  <img id="artwork-image" alt="アートワーク" hidden>
+                  <div class="audio-visual" id="audio-visual"><i data-lucide="music-2"></i></div>
+                  <div class="stage-empty" id="stage-empty">
+                    <i data-lucide="music-2"></i>
+                    <strong>再生するファイルを選択</strong>
+                    <span>ファイルを追加すると、ここに表示されます</span>
+                  </div>
+                </div>
+                <div class="artwork-lyrics" id="artwork-lyrics" role="button" tabindex="0" aria-label="歌詞タブを開く" aria-live="polite" hidden></div>
+
+                <div class="now-playing">
+                  <div class="track-copy">
+                    <h2 id="track-title">再生待ち</h2>
+                    <p id="track-meta">ファイルが選択されていません</p>
+                  </div>
+                  <span class="playing-indicator" id="playing-indicator" aria-label="停止中"><i></i><i></i><i></i></span>
+                </div>
+
+                <div class="playback">
+                  <div class="seek-row">
+                    <span id="current-time">0:00</span>
+                    <input id="seek-bar" class="range-control seek-control" type="range" min="0" max="1000" value="0" aria-label="再生位置" disabled>
+                    <span id="duration">0:00</span>
+                  </div>
+                  <tool-toolbar class="control-row" role="group" aria-label="再生コントロール">
+                    <icon-button type="button" class="icon-control" id="shuffle-button" aria-label="シャッフル" aria-pressed="false"><i data-lucide="shuffle"></i></icon-button>
+                    <icon-button type="button" class="transport-button" id="previous-button" aria-label="前のファイル" disabled><i data-lucide="skip-back"></i></icon-button>
+                    <icon-button type="button" class="play-button" id="play-button" aria-label="再生" disabled><i data-lucide="play"></i></icon-button>
+                    <icon-button type="button" class="transport-button" id="next-button" aria-label="次のファイル" disabled><i data-lucide="skip-forward"></i></icon-button>
+                    <icon-button type="button" class="icon-control" id="repeat-button" aria-label="リピート" aria-pressed="false"><i data-lucide="repeat-1"></i></icon-button>
+                  </tool-toolbar>
+                  <div class="extra-controls">
+                    <label class="volume-control" for="volume-bar"><i data-lucide="volume-2"></i><input id="volume-bar" class="range-control" type="range" min="0" max="1" step="0.01" value="1"></label>
+                    <label class="speed-control" for="speed-select">速度
+                      <tool-select><select id="speed-select">
+                        <option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="1.75">1.75x</option><option value="2">2.0x</option>
+                      </select></tool-select>
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <section class="mini-player" aria-label="再生中">
+                <div class="mini-artwork"><img id="mini-artwork-image" alt="" hidden><i data-lucide="music-2" id="mini-artwork-icon"></i></div>
+                <div class="mini-track"><strong id="mini-track-title">再生待ち</strong><span id="mini-track-meta">ファイルが選択されていません</span></div>
+                <icon-button type="button" id="mini-play-button" aria-label="再生"><i data-lucide="play"></i></icon-button>
+                <icon-button type="button" id="mini-next-button" aria-label="次のファイル"><i data-lucide="skip-forward"></i></icon-button>
+              </section>
+              <section class="content-section">
+                <section id="playlist-panel" class="content-panel" data-content-panel="playlist" hidden>
+                  <div class="section-heading"><h3>次に再生</h3><button type="button" class="subtle-button" id="clear-queue-button">すべて削除</button></div>
+                  <ol id="queue-list" class="queue-list"><li class="queue-empty">ファイルを追加してください</li></ol>
+                </section>
+                <section id="lyrics-panel" class="content-panel" data-content-panel="lyrics" hidden>
+                  <div id="lyrics-content" class="lyrics-content"><p class="content-empty">対応する .lrc ファイルを一緒に追加すると、ここに歌詞が表示されます。</p></div>
+                </section>
+                <section id="info-panel" class="content-panel metadata-panel" data-content-panel="info" hidden>
+                  <div class="section-heading"><h3>メディア情報</h3></div>
+                  <dl class="metadata-list" id="metadata-list">
+                    <div><dt>ファイル名</dt><dd>未選択</dd></div>
+                  </dl>
+                  <div class="related-files-section">
+                    <div class="section-heading"><h3>関連ファイル</h3></div>
+                    <p class="related-files-description">未紐付けのLRCやジャケット画像を、好きな音楽ファイルに手動で紐付けできます。候補は類似度順に表示されますが、自動では紐付きません。</p>
+                    <div id="related-files" class="related-files-list"></div>
+                  </div>
+                </section>
+                <section id="library-panel" class="content-panel" data-content-panel="library" hidden>
+                  <div class="upload-areas">
+                    <label for="upload-file" id="upload-container" class="upload-area">
+                      <i data-lucide="file-audio"></i>
+                      <strong>メディアを追加</strong>
+                      <p>音声・動画ファイルと .lrc 歌詞</p>
+                      <p class="sub-text">クリック、またはドラッグ&amp;ドロップ</p>
+                    </label>
+                    <label for="upload-artwork-file" id="artwork-upload-container" class="upload-area">
+                      <i data-lucide="image-plus"></i>
+                      <strong>アートワークを追加</strong>
+                      <p>画像ファイル</p>
+                      <p class="sub-text">メディアと同じファイル名で自動的に紐付け</p>
+                    </label>
+                  </div>
+                  <div class="library-heading">
+                    <div><h3>メディアライブラリ</h3><p>追加したファイルは、このページを開いている間だけ保持されます。</p></div>
+                    <div class="library-upload-actions"><button type="button" class="primary-button tool-button-primary" data-open-files><i data-lucide="plus"></i>メディアを追加</button><button type="button" class="primary-button tool-button-primary" data-open-artworks><i data-lucide="image-plus"></i>アートワークを追加</button></div>
+                  </div>
+                  <ol id="files" class="library-list"><li class="library-empty">まだファイルがありません</li></ol>
+                </section>
+              </section>
+              <tool-tabs class="view-navigation" aria-label="プレイヤー表示">
+                <button type="button" class="content-tab" data-tool-tab data-value="playlist" data-content-tab="playlist" aria-controls="playlist-panel">プレイリスト</button>
+                <button type="button" class="content-tab" data-tool-tab data-value="lyrics" data-content-tab="lyrics" aria-controls="lyrics-panel">歌詞</button>
+                <button type="button" class="content-tab" data-tool-tab data-value="library" data-content-tab="library" aria-controls="library-panel">ライブラリ <span class="nav-file-count">0</span></button>
+                <button type="button" class="content-tab" data-tool-tab data-value="info" data-content-tab="info" aria-controls="info-panel">情報</button>
+              </tool-tabs>
+            </div>
+        </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>端末内の音声・動画ファイルをブラウザ上で再生できます。ファイルはサーバーにアップロードされず、ブラウザ内で処理されます。</p>
+          </section>
+          <section>
+            <h3>使い方</h3>
+            <p>音声・動画ファイルに加えて、同じ名前の画像ファイルや .lrc ファイルを一緒に選択すると、アートワークや歌詞を表示できます。対応状況はファイル形式やブラウザに依存します。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

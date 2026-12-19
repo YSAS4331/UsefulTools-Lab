@@ -1,0 +1,417 @@
+media-engine {
+  box-sizing: border-box;
+  position: fixed;
+  display: block;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: auto;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+media-engine{box-sizing:border-box}
+        .global-media-mini{position:relative!important;display:none!important;align-items:center;gap:.55rem;width:100%;min-height:4rem;max-width:none!important;box-sizing:border-box;margin:0;padding:.35rem .55rem .35rem .4rem;border:1px solid var(--glass-border-2);border-radius:999px;background:var(--glass-bg-2);box-shadow:var(--glass-inner-shadow),0 4px 24px #0002;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);color:var(--text-primary);pointer-events:auto}
+        .global-media-mini.is-visible{display:flex!important}
+        .global-media-mini .mini-artwork{flex:0 0 2.75rem;width:2.75rem;height:2.75rem}
+        .global-media-mini .mini-artwork{display:flex;align-items:center;justify-content:center;line-height:0}
+        .global-media-mini .mini-artwork>svg{display:block!important;position:static!important;width:1.5rem!important;height:1.5rem!important;margin:0!important;transform:none!important}
+        .global-media-mini .mini-track{display:flex;flex:1 1 auto;width:0;flex-direction:column;min-width:0;gap:.2rem;cursor:pointer}
+        .global-media-mini .mini-artwork{cursor:pointer}
+        .global-media-mini.is-collapsed>:not(.global-mini-toggle){display:none!important}
+        .global-media-mini.is-collapsed{min-height:48px;width:48px;padding:0}
+        .global-media-mini.is-collapsed .global-mini-toggle{flex:1;width:100%;height:100%}
+        .global-media-mini .mini-track strong,.global-media-mini .mini-track span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .global-media-mini .mini-track span{color:var(--text-tertiary);font-size:.85rem}
+        .global-media-mini button{display:grid!important;place-items:center;flex:0 0 2.5rem;width:2.5rem;height:2.5rem;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;color:var(--text-primary)!important}
+        .global-media-mini .global-mini-toggle{flex-basis:2rem;width:2rem}
+        media-engine.is-mini-collapsed{left:auto!important;right:12px!important;width:48px!important;height:48px!important}
+        media-engine.is-mini-collapsed .global-media-mini{height:100%;justify-content:center;padding:0;border:1px solid var(--glass-border-2);border-radius:999px;background:var(--glass-bg-2);box-shadow:var(--glass-inner-shadow),0 4px 24px #0002;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+        media-engine.is-mini-collapsed .global-mini-toggle{flex:1;width:100%;height:100%}
+        media-engine.is-mini-collapsed .global-mini-toggle i{transform:rotate(180deg)}
+        @media(min-width:700px){media-engine{left:auto!important;right:12px!important;width:min(420px,calc(100vw - 24px))!important}}
+
+/* Expandable global mini player: compact pill grows upward into playback controls. */
+.global-media-mini { flex-wrap:wrap; transition: border-radius .25s ease, padding .25s ease, background .25s ease; }
+.global-media-mini.is-expanded {
+  display:flex!important;
+  min-height:0;
+  padding:.55rem .65rem .65rem;
+  border-radius:22px;
+  align-items:center;
+  box-shadow:var(--glass-inner-shadow),0 8px 32px #0003;
+}
+.global-media-mini.is-expanded .global-mini-toggle { transform:rotate(180deg); }
+.global-media-mini .global-mini-expanded {
+  display:block;
+  flex:0 0 100%;
+  width:100%;
+  max-height:0;
+  overflow:hidden;
+  opacity:0;
+  padding:0 .2rem;
+  transition:max-height .32s ease, opacity .22s ease, padding .32s ease;
+}
+.global-media-mini.is-expanded .global-mini-expanded {
+  max-height:180px;
+  opacity:1;
+  padding:.35rem .2rem .1rem;
+}
+.global-media-mini.is-expanded .global-mini-toggle { display:none!important; }
+.global-mini-seek-row { display:flex; align-items:center; gap:.55rem; color:var(--text-tertiary); font-size:.7rem; font-variant-numeric:tabular-nums; }
+.global-mini-seek { flex:1; min-width:0; width:100%; accent-color:var(--accent-strong); }
+.global-mini-seek:disabled { opacity:.4; }
+.global-mini-controls { display:flex; align-items:center; justify-content:space-between; gap:.1rem; padding-top:.35rem; }
+.global-media-mini .global-mini-controls button { flex:0 1 2.5rem; min-width:0; width:2.5rem; }
+.global-media-mini .global-mini-controls .global-mini-back { margin-right:.25rem; }
+.global-media-mini .global-mini-controls button:disabled { opacity:.3!important; }
+.global-media-mini .global-mini-controls button.is-on { color:var(--accent-strong)!important; }
+.global-media-mini.is-collapsed.is-expanded { width:100%; min-height:0; padding:.55rem .65rem .65rem; }
+.global-media-mini.is-collapsed.is-expanded > :not(.global-mini-expanded) { display:none!important; }
+global-media-mini.is-expanded { width:100%; }
+
+/* Expanded mode uses only its dedicated control row. */
+.global-media-mini.is-expanded > .global-mini-play,
+.global-media-mini.is-expanded > .global-mini-next {
+  display:none!important;
+}
+.global-media-mini.is-expanded .mini-track,
+.global-media-mini.is-expanded .mini-artwork {
+  cursor:pointer;
+}
+
+@media(prefers-reduced-motion:reduce){
+  .global-media-mini,.global-media-mini .global-mini-expanded{transition:none!important}
+}
+
+
+/* Keep the persistent mini-player artwork confined to its thumbnail box. */
+.global-media-mini .mini-artwork {
+  flex: 0 0 2.75rem!important;
+  width: 2.75rem!important;
+  height: 2.75rem!important;
+  min-width: 2.75rem!important;
+  min-height: 2.75rem!important;
+  overflow: hidden!important;
+}
+.global-media-mini .mini-artwork img {
+  display: block!important;
+  position: static!important;
+  width: 100%!important;
+  height: 100%!important;
+  max-width: 100%!important;
+  max-height: 100%!important;
+  object-fit: cover!important;
+  flex: 0 0 auto!important;
+  margin: 0!important;
+}
+
+/* Horizontal playlist cards expose per-track sidecar metadata. */
+#tool.media-tool #queue-list {
+  display: flex;
+  gap: .65rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: .25rem .1rem .75rem;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#tool.media-tool #queue-list .queue-item {
+  flex: 0 0 min(78%, 260px);
+  width: auto;
+  min-width: 0;
+  min-height: 108px;
+  align-items: flex-start;
+  padding: .55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  scroll-snap-align: start;
+}
+#tool.media-tool #queue-list .queue-select {
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: .2rem!important;
+}
+#tool.media-tool #queue-list .queue-copy {
+  flex: 1;
+  min-width: 0;
+}
+#tool.media-tool #queue-list .queue-copy strong {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.queue-details {
+  display: flex;
+  gap: .3rem;
+  flex-wrap: wrap;
+  margin-top: .25rem;
+}
+.queue-detail {
+  display: inline-flex;
+  align-items: center;
+  padding: .12rem .38rem;
+  border-radius: 99px;
+  background: var(--bg-hover);
+  color: var(--text-tertiary);
+  font-size: .65rem;
+  white-space: nowrap;
+}
+.queue-detail.is-available {
+  background: color-mix(in srgb,var(--accent) 14%,transparent);
+  color: var(--accent-strong);
+}
+#tool.media-tool #queue-list .queue-empty {
+  flex: 0 0 100%;
+}
+@media (max-width:520px) {
+  #tool.media-tool #queue-list .queue-item { flex-basis: min(82%, 260px); }
+}
+
+
+/* Horizontally scrollable navigation tabs; content panels remain unchanged. */
+#tool.media-tool .view-navigation {
+  display:flex;
+  justify-content:flex-start;
+  gap:.35rem;
+  overflow-x:auto;
+  overflow-y:hidden;
+  max-width:100%;
+  white-space:nowrap;
+  scroll-snap-type:x proximity;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+#tool.media-tool .view-navigation::-webkit-scrollbar { display:none; }
+#tool.media-tool .view-navigation .content-tab {
+  flex:0 0 auto;
+  min-width:max-content;
+  scroll-snap-align:start;
+}
+#tool.media-tool #queue-list {
+  display:block;
+  margin:0;
+  padding:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+}
+#tool.media-tool #queue-list .queue-item {
+  display:flex;
+  width:100%;
+  align-items:center;
+  justify-content:flex-start;
+  padding:.55rem .25rem;
+  border:0;
+  border-bottom:1px solid var(--border-color);
+  border-radius:0;
+}
+#tool.media-tool #queue-list .queue-select {
+  display:flex!important;
+  flex:1 1 auto;
+  width:0;
+  min-width:0;
+  align-items:center;
+  justify-content:flex-start!important;
+}
+.metadata-list { display:grid; gap:0; margin:0; }
+.metadata-list>div {
+  display:grid;
+  grid-template-columns:minmax(6.5rem, .8fr) minmax(0,1.4fr);
+  gap:.8rem;
+  padding:.8rem .25rem;
+  border-bottom:1px solid var(--border-color);
+}
+.metadata-list dt { color:var(--text-tertiary); font-size:.82rem; }
+.metadata-list dd { min-width:0; margin:0; overflow-wrap:anywhere; font-size:.88rem; text-align:right; }
+#tool.media-tool[data-view="info"] .player-main { display:none; }
+#tool.media-tool[data-view="info"] .mini-player {
+  display:flex;
+  align-items:center;
+  gap:.85rem;
+  padding:.25rem .1rem .75rem;
+  border-bottom:1px solid var(--border-color);
+}
+#tool.media-tool[data-view="info"] .content-section { display:block; }
+@media(max-width:520px) {
+  #tool.media-tool .view-navigation { gap:.35rem; }
+  #tool.media-tool .view-navigation .content-tab { flex:0 0 auto; padding:.65rem .8rem!important; }
+}
+
+
+/* Match the global mini-player artwork to the compact, circular player layout. */
+.global-media-mini {
+  align-items: center!important;
+}
+.global-media-mini > .mini-artwork {
+  position: relative!important;
+  display: flex!important;
+  flex: 0 0 2.75rem!important;
+  width: 2.75rem!important;
+  height: 2.75rem!important;
+  min-width: 2.75rem!important;
+  min-height: 2.75rem!important;
+  align-self: center!important;
+  align-items: center!important;
+  justify-content: center!important;
+  margin: 0!important;
+  padding: 0!important;
+  overflow: hidden!important;
+  border-radius: 50%!important;
+  line-height: 0!important;
+}
+.global-media-mini > .mini-artwork img {
+  position: absolute!important;
+  inset: 0!important;
+  display: block!important;
+  width: 100%!important;
+  height: 100%!important;
+  min-width: 100%!important;
+  min-height: 100%!important;
+  max-width: none!important;
+  max-height: none!important;
+  margin: 0!important;
+  padding: 0!important;
+  border: 0!important;
+  border-radius: 50%!important;
+  object-fit: cover!important;
+  object-position: center!important;
+}
+.global-media-mini > .mini-artwork > i,
+.global-media-mini > .mini-artwork > svg {
+  position: relative!important;
+  flex: 0 0 auto!important;
+  width: 1.35rem!important;
+  height: 1.35rem!important;
+  margin: 0!important;
+  transform: none!important;
+}
+.global-media-mini > .mini-track {
+  align-self: center!important;
+  justify-content: center!important;
+  min-height: 2.75rem;
+  margin: 0!important;
+  padding: 0!important;
+  line-height: 1.25;
+}
+.global-media-mini > button {
+  align-self: center!important;
+  margin-block: 0!important;
+}
+.global-media-mini.is-expanded > .mini-artwork {
+  width: 2.75rem!important;
+  height: 2.75rem!important;
+  flex-basis: 2.75rem!important;
+}
+
+
+/* Final alignment pass: mirror the in-player 8px artwork corners. */
+.global-media-mini {
+  align-items: center!important;
+}
+.global-media-mini > .mini-artwork {
+  flex: 0 0 2.75rem!important;
+  width: 2.75rem!important;
+  height: 2.75rem!important;
+  min-width: 2.75rem!important;
+  min-height: 2.75rem!important;
+  align-self: center!important;
+  border-radius: 8px!important;
+  background: var(--bg-hover);
+}
+.global-media-mini > .mini-artwork img {
+  border-radius: 8px!important;
+  object-fit: cover!important;
+}
+.global-media-mini > .mini-artwork > i,
+.global-media-mini > .mini-artwork > svg {
+  width: 1.5rem!important;
+  height: 1.5rem!important;
+}
+.global-media-mini > .mini-track {
+  align-self: center!important;
+  justify-content: center!important;
+  min-height: 2.75rem!important;
+  height: 2.75rem!important;
+}
+.global-media-mini > .global-mini-play,
+.global-media-mini > .global-mini-next,
+.global-media-mini > .global-mini-toggle {
+  align-self: center!important;
+}
+.global-media-mini.is-expanded {
+  align-items: center!important;
+  row-gap: .35rem!important;
+}
+.global-media-mini.is-expanded > .mini-artwork,
+.global-media-mini.is-expanded > .mini-track {
+  align-self: center!important;
+}
+.global-media-mini .global-mini-expanded {
+  align-self: stretch!important;
+}
+.global-media-mini .global-mini-seek-row {
+  min-height: 1.5rem;
+  align-items: center!important;
+}
+.global-media-mini .global-mini-seek {
+  display: block;
+  height: 1.25rem;
+  margin: 0!important;
+  padding: 0!important;
+  vertical-align: middle;
+}
+.global-media-mini .global-mini-controls {
+  min-height: 2.75rem;
+  align-items: center!important;
+  padding-top: .15rem!important;
+}
+.global-media-mini .global-mini-controls button {
+  align-self: center!important;
+  margin-block: 0!important;
+}
+
+
+/* Compact pill: remove asymmetric vertical padding that made its contents sit low. */
+.global-media-mini:not(.is-expanded):not(.is-collapsed) {
+  box-sizing: border-box!important;
+  height: 4rem!important;
+  min-height: 4rem!important;
+  padding: 0 .55rem 0 .4rem!important;
+  gap: .55rem!important;
+  align-items: center!important;
+}
+.global-media-mini:not(.is-expanded):not(.is-collapsed) > .mini-artwork {
+  box-sizing: border-box!important;
+  align-self: center!important;
+  margin: 0!important;
+}
+.global-media-mini:not(.is-expanded):not(.is-collapsed) > .mini-track {
+  align-self: center!important;
+  height: 2.75rem!important;
+  min-height: 2.75rem!important;
+  margin: 0!important;
+  padding: 0!important;
+  justify-content: center!important;
+  transform: translateY(-1px);
+}
+.global-media-mini:not(.is-expanded):not(.is-collapsed) > button {
+  align-self: center!important;
+  margin: 0!important;
+  transform: none!important;
+}
+
+
+/* Keep the expanded controls out of the flex layout while the mini-player is compact. */
+.global-media-mini:not(.is-expanded) > .global-mini-expanded {
+  display: none!important;
+}
+.global-media-mini.is-expanded > .global-mini-expanded {
+  display: block!important;
+}
