@@ -3,50 +3,54 @@
   if (!root || root.dataset.initialized) return;
   root.dataset.initialized = "true";
 
+  // 各単位の係数は、カテゴリごとの基準単位（SI単位など）に対する倍率。
   const categories = {
     length: { units: [
-      ["mm", "ミリメートル", 0.001], ["cm", "センチメートル", 0.01],
-      ["m", "メートル", 1], ["km", "キロメートル", 1000],
-      ["in", "インチ", 0.0254], ["ft", "フィート", 0.3048],
-      ["yd", "ヤード", 0.9144], ["mi", "マイル", 1609.344],
-      ["shaku", "尺", 10 / 33], ["sun", "寸", 10 / 330]
+      ["nm","ナノメートル",1e-9],["μm","マイクロメートル",1e-6],["mm","ミリメートル",1e-3],["cm","センチメートル",1e-2],["m","メートル",1],["km","キロメートル",1e3],
+      ["in","インチ",0.0254],["ft","フィート",0.3048],["yd","ヤード",0.9144],["mi","マイル",1609.344],["nmi","海里",1852],["shaku","尺",10/33],["sun","寸",10/330],["ken","間",60/33],["ri","里",3927.27],["AU","天文単位",149597870700],["ly","光年",9.460730472e15],["pc","パーセク",3.085677581491367e16]
     ]},
     mass: { units: [
-      ["mg", "ミリグラム", 0.000001], ["g", "グラム", 0.001],
-      ["kg", "キログラム", 1], ["t", "トン", 1000],
-      ["oz", "オンス", 0.028349523125], ["lb", "ポンド", 0.45359237]
+      ["μg","マイクログラム",1e-9],["mg","ミリグラム",1e-6],["g","グラム",1e-3],["kg","キログラム",1],["t","トン",1e3],["gr","グレーン",6.479891e-5],["oz","オンス",0.028349523125],["lb","ポンド",0.45359237],["st","ストーン",6.35029318],["短 ton","ショートトン",907.18474],["長 ton","ロングトン",1016.0469088],["匁","匁",0.00375],["貫","貫",3.75]
     ]},
     area: { units: [
-      ["mm²", "平方ミリメートル", 0.000001], ["cm²", "平方センチメートル", 0.0001],
-      ["m²", "平方メートル", 1], ["km²", "平方キロメートル", 1000000],
-      ["a", "アール", 100], ["ha", "ヘクタール", 10000],
-      ["ft²", "平方フィート", 0.09290304], ["acre", "エーカー", 4046.8564224],
-      ["坪", "坪", 400 / 121]
+      ["mm²","平方ミリメートル",1e-6],["cm²","平方センチメートル",1e-4],["m²","平方メートル",1],["km²","平方キロメートル",1e6],["a","アール",100],["ha","ヘクタール",1e4],["in²","平方インチ",0.00064516],["ft²","平方フィート",0.09290304],["yd²","平方ヤード",0.83612736],["acre","エーカー",4046.8564224],["mi²","平方マイル",2589988.110336],["坪","坪",400/121],["畳（江戸間）","畳（江戸間）",1.548]
     ]},
     volume: { units: [
-      ["mL", "ミリリットル", 0.001], ["L", "リットル", 1],
-      ["m³", "立方メートル", 1000], ["tsp", "小さじ", 0.005],
-      ["tbsp", "大さじ", 0.015], ["cup", "カップ (US)", 0.2365882365],
-      ["gal", "ガロン (US)", 3.785411784], ["fl oz", "液量オンス (US)", 0.0295735295625]
+      ["mL","ミリリットル",1e-3],["L","リットル",1],["m³","立方メートル",1e3],["mm³","立方ミリメートル",1e-6],["cm³","立方センチメートル",1e-3],["in³","立方インチ",0.016387064],["ft³","立方フィート",28.316846592],["yd³","立方ヤード",764.554857984],["tsp","小さじ（US）",0.00492892159375],["tbsp","大さじ（US）",0.01478676478125],["cup","カップ（US）",0.2365882365],["pt","パイント（US）",0.473176473],["qt","クォート（US）",0.946352946],["gal","ガロン（US）",3.785411784],["fl oz","液量オンス（US）",0.0295735295625],["合","合",0.18039],["升","升",1.8039]
     ]},
-    speed: { units: [
-      ["m/s", "メートル毎秒", 1], ["km/h", "キロメートル毎時", 1 / 3.6],
-      ["mph", "マイル毎時", 0.44704], ["kn", "ノット", 0.514444444444]
-    ]},
-    temperature: { units: [
-      ["°C", "摂氏"], ["°F", "華氏"], ["K", "ケルビン"]
-    ]},
-    time: { units: [
-      ["ms", "ミリ秒", 0.001], ["s", "秒", 1], ["min", "分", 60],
-      ["h", "時間", 3600], ["day", "日", 86400], ["week", "週", 604800]
-    ]},
-    data: { units: [
-      ["B", "バイト", 1], ["kB", "キロバイト", 1000],
-      ["MB", "メガバイト", 1000000], ["GB", "ギガバイト", 1000000000],
-      ["TB", "テラバイト", 1000000000000], ["KiB", "キビバイト", 1024],
-      ["MiB", "メビバイト", 1048576], ["GiB", "ギビバイト", 1073741824],
-      ["TiB", "テビバイト", 1099511627776]
-    ]}
+    speed: { units: [["m/s","メートル毎秒",1],["km/h","キロメートル毎時",1/3.6],["mph","マイル毎時",0.44704],["ft/s","フィート毎秒",0.3048],["kn","ノット",0.514444444444],["マッハ（標準大気）","マッハ",340.294]]},
+    acceleration: { units: [["m/s²","メートル毎秒毎秒",1],["Gal","ガル",0.01],["g₀","標準重力加速度",9.80665],["ft/s²","フィート毎秒毎秒",0.3048]]},
+    temperature: { units: [["°C","摂氏"],["°F","華氏"],["K","ケルビン"],["°R","ランキン"]]},
+    time: { units: [["ns","ナノ秒",1e-9],["μs","マイクロ秒",1e-6],["ms","ミリ秒",1e-3],["s","秒",1],["min","分",60],["h","時間",3600],["day","日",86400],["week","週",604800],["月（平均）","月（平均）",2629800],["year（365日）","年（365日）",31536000],["year（閏年平均）","年（平均）",31556952]]},
+    data: { units: [["b","ビット",0.125],["B","バイト",1],["kB","キロバイト",1e3],["MB","メガバイト",1e6],["GB","ギガバイト",1e9],["TB","テラバイト",1e12],["PB","ペタバイト",1e15],["KiB","キビバイト",1024],["MiB","メビバイト",1048576],["GiB","ギビバイト",1073741824],["TiB","テビバイト",1099511627776],["PiB","ペビバイト",1125899906842624]]},
+    dataRate: { units: [["bit/s","ビット毎秒",1],["kbit/s","キロビット毎秒",1e3],["Mbit/s","メガビット毎秒",1e6],["Gbit/s","ギガビット毎秒",1e9],["Tbit/s","テラビット毎秒",1e12],["B/s","バイト毎秒",8],["kB/s","キロバイト毎秒",8e3],["MB/s","メガバイト毎秒",8e6],["GB/s","ギガバイト毎秒",8e9],["Kibit/s","キビビット毎秒",1024],["Mibit/s","メビビット毎秒",1048576],["KiB/s","キビバイト毎秒",8192],["MiB/s","メビバイト毎秒",8388608]]},
+    force: { units: [["N","ニュートン",1],["kN","キロニュートン",1e3],["MN","メガニュートン",1e6],["dyn","ダイン",1e-5],["kgf","重量キログラム",9.80665],["lbf","重量ポンド",4.4482216152605],["kip","キップ",4448.2216152605]]},
+    pressure: { units: [["Pa","パスカル",1],["hPa","ヘクトパスカル",100],["kPa","キロパスカル",1e3],["MPa","メガパスカル",1e6],["bar","バール",1e5],["mbar","ミリバール",100],["atm","標準気圧",101325],["at","工学気圧",98066.5],["Torr","トル",101325/760],["mmHg","水銀柱ミリメートル",133.322387415],["psi","重量ポンド毎平方インチ",6894.757293168],["kgf/cm²","重量キログラム毎平方センチメートル",98066.5]]},
+    energy: { units: [["J","ジュール",1],["kJ","キロジュール",1e3],["MJ","メガジュール",1e6],["Wh","ワット時",3600],["kWh","キロワット時",3.6e6],["cal","カロリー（熱化学）",4.184],["kcal","キロカロリー",4184],["BTU","英熱量",1055.05585262],["eV","電子ボルト",1.602176634e-19],["erg","エルグ",1e-7],["ft·lbf","フィート重量ポンド",1.3558179483314]]},
+    power: { units: [["W","ワット",1],["mW","ミリワット",1e-3],["kW","キロワット",1e3],["MW","メガワット",1e6],["GW","ギガワット",1e9],["PS","仏馬力",735.49875],["hp","英馬力",745.699871582],["BTU/h","英熱量毎時",0.29307107]]},
+    torque: { units: [["N·m","ニュートンメートル",1],["N·cm","ニュートンセンチメートル",0.01],["kN·m","キロニュートンメートル",1e3],["kgf·m","重量キログラムメートル",9.80665],["lbf·ft","重量ポンドフィート",1.3558179483314],["lbf·in","重量ポンドインチ",0.1129848290276]]},
+    density: { units: [["kg/m³","キログラム毎立方メートル",1],["g/cm³","グラム毎立方センチメートル",1000],["g/L","グラム毎リットル",1],["kg/L","キログラム毎リットル",1000],["lb/ft³","ポンド毎立方フィート",16.01846337],["lb/in³","ポンド毎立方インチ",27679.90471]]},
+    frequency: { units: [["Hz","ヘルツ",1],["kHz","キロヘルツ",1e3],["MHz","メガヘルツ",1e6],["GHz","ギガヘルツ",1e9],["THz","テラヘルツ",1e12],["rpm","回転毎分",1/60],["rad/s","ラジアン毎秒",1/(2*Math.PI)]]},
+    angle: { units: [["rad","ラジアン",1],["mrad","ミリラジアン",1e-3],["°","度",Math.PI/180],["′","分",Math.PI/10800],["″","秒",Math.PI/648000],["rev","回転",2*Math.PI],["grad","グラード",Math.PI/200]]},
+    current: { units: [["A","アンペア",1],["mA","ミリアンペア",1e-3],["μA","マイクロアンペア",1e-6],["kA","キロアンペア",1e3]]},
+    voltage: { units: [["V","ボルト",1],["mV","ミリボルト",1e-3],["μV","マイクロボルト",1e-6],["kV","キロボルト",1e3],["MV","メガボルト",1e6]]},
+    resistance: { units: [["Ω","オーム",1],["mΩ","ミリオーム",1e-3],["kΩ","キロオーム",1e3],["MΩ","メガオーム",1e6],["GΩ","ギガオーム",1e9]]},
+    charge: { units: [["C","クーロン",1],["mC","ミリクーロン",1e-3],["μC","マイクロクーロン",1e-6],["Ah","アンペア時",3600],["mAh","ミリアンペア時",3.6]]},
+    capacitance: { units: [["F","ファラド",1],["mF","ミリファラド",1e-3],["μF","マイクロファラド",1e-6],["nF","ナノファラド",1e-9],["pF","ピコファラド",1e-12]]},
+    inductance: { units: [["H","ヘンリー",1],["mH","ミリヘンリー",1e-3],["μH","マイクロヘンリー",1e-6],["nH","ナノヘンリー",1e-9]]},
+    magneticFlux: { units: [["Wb","ウェーバ",1],["mWb","ミリウェーバ",1e-3],["μWb","マイクロウェーバ",1e-6],["Mx","マクスウェル",1e-8]]},
+    magneticFluxDensity: { units: [["T","テスラ",1],["mT","ミリテスラ",1e-3],["μT","マイクロテスラ",1e-6],["G","ガウス",1e-4]]},
+    illuminance: { units: [["lx","ルクス",1],["klx","キロルクス",1e3],["fc","フートキャンドル",10.7639104167],["ph","フォト",1e4]]},
+    luminousFlux: { units: [["lm","ルーメン",1],["klm","キロルーメン",1e3]]},
+    luminousIntensity: { units: [["cd","カンデラ",1],["mcd","ミリカンデラ",1e-3],["kcd","キロカンデラ",1e3]]},
+    flow: { units: [["m³/s","立方メートル毎秒",1],["L/s","リットル毎秒",1e-3],["L/min","リットル毎分",1/60000],["mL/s","ミリリットル毎秒",1e-6],["m³/h","立方メートル毎時",1/3600],["US gal/min","USガロン毎分",0.003785411784/60],["ft³/s","立方フィート毎秒",0.028316846592]]},
+    massFlow: { units: [["kg/s","キログラム毎秒",1],["kg/h","キログラム毎時",1/3600],["g/s","グラム毎秒",1e-3],["g/min","グラム毎分",1/60000],["t/h","トン毎時",1000/3600],["lb/h","ポンド毎時",0.45359237/3600]]},
+    dynamicViscosity: { units: [["Pa·s","パスカル秒",1],["mPa·s","ミリパスカル秒",1e-3],["μPa·s","マイクロパスカル秒",1e-6],["P","ポアズ",0.1],["cP","センチポアズ",0.001]]},
+    kinematicViscosity: { units: [["m²/s","平方メートル毎秒",1],["mm²/s","平方ミリメートル毎秒",1e-6],["St","ストークス",1e-4],["cSt","センチストークス",1e-6]]},
+    concentration: { units: [["kg/m³","キログラム毎立方メートル",1],["g/m³","グラム毎立方メートル",1e-3],["mg/m³","ミリグラム毎立方メートル",1e-6],["g/L","グラム毎リットル",1],["mg/L","ミリグラム毎リットル",1e-3],["μg/L","マイクログラム毎リットル",1e-6],["% (m/V)","質量体積パーセント",10]]},
+    radioactivity: { units: [["Bq","ベクレル",1],["kBq","キロベクレル",1e3],["MBq","メガベクレル",1e6],["GBq","ギガベクレル",1e9],["Ci","キュリー",3.7e10],["mCi","ミリキュリー",3.7e7],["μCi","マイクロキュリー",3.7e4]]},
+    absorbedDose: { units: [["Gy","グレイ",1],["mGy","ミリグレイ",1e-3],["μGy","マイクログレイ",1e-6],["rad","ラド",0.01]]},
+    equivalentDose: { units: [["Sv","シーベルト",1],["mSv","ミリシーベルト",1e-3],["μSv","マイクロシーベルト",1e-6],["rem","レム",0.01]]}
   };
 
   const categorySelect = root.querySelector("#unit-category");
@@ -58,34 +62,33 @@
   const format = value => {
     if (!Number.isFinite(value)) return "—";
     if (Object.is(value, -0)) value = 0;
-    return new Intl.NumberFormat("ja-JP", {
-      maximumSignificantDigits: 12,
-      useGrouping: false
-    }).format(value);
+    return new Intl.NumberFormat("ja-JP", {maximumSignificantDigits:12,useGrouping:false}).format(value);
   };
   const toBase = (value, category, unit) => {
     if (category !== "temperature") return value * unit[2];
-    if (unit[0] === "°F") return (value - 32) * 5 / 9;
+    if (unit[0] === "°F") return (value - 32) * 5/9;
     if (unit[0] === "K") return value - 273.15;
+    if (unit[0] === "°R") return (value - 491.67) * 5/9;
     return value;
   };
   const fromBase = (value, category, unit) => {
     if (category !== "temperature") return value / unit[2];
-    if (unit[0] === "°F") return value * 9 / 5 + 32;
+    if (unit[0] === "°F") return value * 9/5 + 32;
     if (unit[0] === "K") return value + 273.15;
+    if (unit[0] === "°R") return (value + 273.15) * 9/5;
     return value;
   };
   const renderUnits = () => {
     const units = categories[categorySelect.value].units;
     const previous = fromSelect.value;
-    fromSelect.replaceChildren(...units.map((unit, index) => {
+    fromSelect.replaceChildren(...units.map((unit,index) => {
       const option = document.createElement("option");
       option.value = String(index);
       option.textContent = `${unit[1]} (${unit[0]})`;
       return option;
     }));
     const preserved = units.findIndex(unit => unit[0] === previous);
-    fromSelect.value = String(preserved >= 0 ? preserved : Math.min(2, units.length - 1));
+    fromSelect.value = String(preserved >= 0 ? preserved : Math.min(2,units.length-1));
     convert();
   };
   const convert = () => {
@@ -98,13 +101,13 @@
       return;
     }
     const value = Number(raw);
-    const base = toBase(value, categorySelect.value, source);
+    const base = toBase(value,categorySelect.value,source);
     if (categorySelect.value === "temperature" && base < -273.15) {
       status.textContent = "絶対零度より低い温度は変換できません";
       return;
     }
     units.forEach(unit => {
-      const converted = fromBase(base, categorySelect.value, unit);
+      const converted = fromBase(base,categorySelect.value,unit);
       const row = document.createElement("div");
       row.className = "conversion-row" + (unit === source ? " is-source" : "");
       const info = document.createElement("div");
@@ -116,30 +119,25 @@
       const output = document.createElement("span");
       output.className = "conversion-value";
       output.textContent = format(converted);
-      info.append(name, symbol, output);
+      info.append(name,symbol,output);
       const copy = document.createElement("button");
       copy.type = "button";
       copy.className = "copy-unit";
-      copy.setAttribute("aria-label", `${unit[1]}の結果をコピー`);
+      copy.setAttribute("aria-label",`${unit[1]}の結果をコピー`);
       copy.title = "結果をコピー";
       copy.innerHTML = '<i data-lucide="copy" aria-hidden="true"></i>';
-      copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(format(converted));
-          status.textContent = `${unit[1]}の結果をコピーしました`;
-        } catch {
-          status.textContent = "コピーできませんでした";
-        }
+      copy.addEventListener("click",async () => {
+        try { await navigator.clipboard.writeText(format(converted)); status.textContent = `${unit[1]}の結果をコピーしました`; }
+        catch { status.textContent = "コピーできませんでした"; }
       });
-      row.append(info, copy);
+      row.append(info,copy);
       results.append(row);
     });
     status.textContent = `${units.length}種類の単位に変換しました`;
-    if (window.lucide?.createIcons) window.lucide.createIcons({root: results});
+    if (window.lucide?.createIcons) window.lucide.createIcons({root:results});
   };
-
-  categorySelect.addEventListener("change", renderUnits);
-  fromSelect.addEventListener("change", convert);
-  input.addEventListener("input", convert);
+  categorySelect.addEventListener("change",renderUnits);
+  fromSelect.addEventListener("change",convert);
+  input.addEventListener("input",convert);
   renderUnits();
 })();
