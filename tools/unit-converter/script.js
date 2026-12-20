@@ -59,23 +59,75 @@
   const results = root.querySelector("#conversion-results");
   const status = root.querySelector("#conversion-status");
 
-  const format = value => {
-    if (!Number.isFinite(value)) return "—";
-    if (Object.is(value, -0)) value = 0;
-    return new Intl.NumberFormat("ja-JP", {maximumSignificantDigits:12,useGrouping:false}).format(value);
+  // BigIntによる有理数演算で、大きな整数や小数の入力精度を保持する。
+  const gcd = (a,b) => {
+    a = a < 0n ? -a : a;
+    b = b < 0n ? -b : b;
+    while (b) [a,b] = [b,a % b];
+    return a || 1n;
   };
+  const rational = (n,d=1n) => {
+    if (d < 0n) { n = -n; d = -d; }
+    const g = gcd(n,d);
+    return {n:n/g,d:d/g};
+  };
+  const add = (a,b) => rational(a.n*b.d+b.n*a.d,a.d*b.d);
+  const sub = (a,b) => rational(a.n*b.d-b.n*a.d,a.d*b.d);
+  const mul = (a,b) => rational(a.n*b.n,a.d*b.d);
+  const div = (a,b) => rational(a.n*b.d,a.d*b.n);
+  const parseDecimal = value => {
+    const match = String(value).trim().match(/^([+-]?)(\\d*)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/);
+    if (!match || (!match[2] && !match[3])) return null;
+    const fraction = match[3] || "";
+    const digits = (match[2] || "0") + fraction;
+    const exponent = Number(match[4] || 0) - fraction.length;
+    if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 10000) return null;
+    let n = BigInt(digits || "0") * (match[1] === "-" ? -1n : 1n);
+    return exponent >= 0 ? rational(n * 10n ** BigInt(exponent)) : rational(n,10n ** BigInt(-exponent));
+  };
+  const powerOfTen = exponent => exponent >= 0
+    ? rational(10n ** BigInt(exponent))
+    : rational(1n,10n ** BigInt(-exponent));
+  const format = value => {
+    if (value.n === 0n) return "0";
+    const negative = value.n < 0n;
+    const n = negative ? -value.n : value.n;
+    const d = value.d;
+    let exponent = n.toString().length - d.toString().length;
+    if (exponent >= 0 ? n < d * 10n ** BigInt(exponent) : n * 10n ** BigInt(-exponent) < d) exponent--;
+    const significantDigits = 21;
+    const shift = significantDigits - 1 - exponent;
+    const scaledNumerator = shift >= 0 ? n * 10n ** BigInt(shift) : n;
+    const scaledDenominator = shift >= 0 ? d : d * 10n ** BigInt(-shift);
+    let rounded = (scaledNumerator * 2n + scaledDenominator) / (2n * scaledDenominator);
+    let digits = rounded.toString();
+    if (digits.length > significantDigits) { exponent++; digits = digits.slice(0,significantDigits); }
+    digits = digits.padStart(significantDigits,"0");
+    let output;
+    if (exponent >= 21 || exponent < -6) {
+      output = digits[0] + (digits.slice(1).replace(/0+$/,"") ? "." + digits.slice(1).replace(/0+$/,"") : "") + "e" + (exponent >= 0 ? "+" : "") + exponent;
+    } else {
+      const point = exponent + 1;
+      if (point <= 0) output = "0." + "0".repeat(-point) + digits;
+      else if (point >= digits.length) output = digits + "0".repeat(point-digits.length);
+      else output = digits.slice(0,point) + "." + digits.slice(point);
+      if (output.includes(".")) output = output.replace(/0+$/,"").replace(/\\.$/,"");
+    }
+    return (negative ? "-" : "") + output;
+  };
+  const unitFactor = unit => parseDecimal(String(unit[2]));
   const toBase = (value, category, unit) => {
-    if (category !== "temperature") return value * unit[2];
-    if (unit[0] === "°F") return (value - 32) * 5/9;
-    if (unit[0] === "K") return value - 273.15;
-    if (unit[0] === "°R") return (value - 491.67) * 5/9;
+    if (category !== "temperature") return mul(value,unitFactor(unit));
+    if (unit[0] === "°F") return mul(sub(value,rational(32n)),rational(5n,9n));
+    if (unit[0] === "K") return sub(value,rational(27315n,100n));
+    if (unit[0] === "°R") return mul(sub(value,rational(49167n,100n)),rational(5n,9n));
     return value;
   };
   const fromBase = (value, category, unit) => {
-    if (category !== "temperature") return value / unit[2];
-    if (unit[0] === "°F") return value * 9/5 + 32;
-    if (unit[0] === "K") return value + 273.15;
-    if (unit[0] === "°R") return (value + 273.15) * 9/5;
+    if (category !== "temperature") return div(value,unitFactor(unit));
+    if (unit[0] === "°F") return add(mul(value,rational(9n,5n)),rational(32n));
+    if (unit[0] === "K") return add(value,rational(27315n,100n));
+    if (unit[0] === "°R") return mul(add(value,rational(27315n,100n)),rational(9n,5n));
     return value;
   };
   const renderUnits = () => {
@@ -96,13 +148,13 @@
     const source = units[Number(fromSelect.value)];
     const raw = input.value.trim();
     results.replaceChildren();
-    if (!raw || !source || !Number.isFinite(Number(raw))) {
+    const value = parseDecimal(raw);
+    if (!raw || !source || !value) {
       status.textContent = "数値を入力してください";
       return;
     }
-    const value = Number(raw);
     const base = toBase(value,categorySelect.value,source);
-    if (categorySelect.value === "temperature" && base < -273.15) {
+    if (categorySelect.value === "temperature" && base.n * 100n < -27315n * base.d) {
       status.textContent = "絶対零度より低い温度は変換できません";
       return;
     }
