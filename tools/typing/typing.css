@@ -42,22 +42,75 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 18px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface);
 }
-.furigana-option {
+.typing-checkbox,
+.typing-switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--text-secondary);
   font-size: 0.875rem;
   cursor: pointer;
+  user-select: none;
 }
-.furigana-option input {
+.typing-checkbox input {
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
+}
+.typing-switch {
+  position: relative;
+}
+.typing-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.switch-track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--border-strong, var(--border-subtle));
+  transition: background-color .16s ease;
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform .16s ease;
+}
+.typing-switch input:checked + .switch-track {
+  background: var(--accent);
+}
+.typing-switch input:checked + .switch-track::after {
+  transform: translateX(14px);
+}
+.typing-switch input:focus-visible + .switch-track,
+.typing-checkbox input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.keyboard-canvas[hidden] {
+  display: none;
+}
+@media(prefers-reduced-motion:reduce) {
+  .switch-track,
+  .switch-track::after {
+    transition: none;
+  }
 }
