@@ -162,6 +162,37 @@
         "四字熟語",
         "入力練習"
       ]
+    },
+    "unit-converter": {
+      "id": "d8a2c4f1-7b63-4e90-a51d-2c8f6b9e3147",
+      "genres": [
+        "converter"
+      ],
+      "title": "単位変換ツール",
+      "description": "長さ・重さ・面積・体積・速度・温度・時間・データ容量を相互に変換できます。",
+      "url": "/tools/unit-converter/",
+      "icon": "ruler",
+      "keywords": [
+        "unit converter",
+        "unit conversion",
+        "単位変換",
+        "長さ変換",
+        "重さ変換",
+        "面積変換",
+        "体積変換",
+        "速度変換",
+        "温度変換",
+        "時間変換",
+        "データ容量変換",
+        "mm",
+        "cm",
+        "km",
+        "kg",
+        "miles",
+        "celsius",
+        "fahrenheit",
+        "bytes"
+      ]
     }
   },
   "genres": {
