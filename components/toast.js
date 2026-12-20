@@ -142,10 +142,10 @@ class UIToast extends HTMLElement {
 
     startTimer();
     item.addEventListener("pointerenter", (event) => {
-      if (event.pointerType !== "touch") pause("hover");
+      if (event.pointerType === "mouse") pause("hover");
     });
-    item.addEventListener("pointerleave", (event) => {
-      if (event.pointerType !== "touch") resume("hover");
+    item.addEventListener("pointerleave", () => {
+      resume("hover");
     });
     item.addEventListener("click", () => {
       if (state.pauses.has("tap")) resume("tap");
