@@ -3,6 +3,7 @@ class UIToast extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this.timers = new Map();
+    this.activeNotifications = new Map();
     this.sequence = 0;
   }
 
@@ -14,15 +15,18 @@ class UIToast extends HTMLElement {
         .stack { display: flex; flex-direction: column; gap: .6rem; }
         .item { position: relative; display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md, 9px); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / .12); opacity: 0; transform: translateY(.5rem); transition: opacity .18s ease, transform .18s ease; pointer-events: auto; overflow: hidden; cursor: default; }
         .item.visible { opacity: 1; transform: translateY(0); }
-        .icon { display: grid; place-items: center; flex: none; width: 1.15rem; height: 1.15rem; color: var(--accent-strong); }
+        .icon { display: grid; place-items: center; flex: none; width: 1.15rem; height: 1.15rem; color: var(--success, #2f9e64); }
         .item[data-type="error"] .icon { color: var(--danger, #dc5555); }
         .item[data-type="warning"] .icon { color: var(--warning, #c58a22); }
         .item[data-type="info"] .icon { color: var(--text-secondary); }
         .icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-        .message { min-width: 0; margin: 0; font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; }
-        .progress { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: transparent; pointer-events: none; }
-        .progress-bar { width: 100%; height: 100%; background: var(--accent, var(--accent-strong)); transform-origin: left; }
-        .item.paused .progress-bar { transition: none !important; }
+        .message { min-width: 0; flex: 1; margin: 0; font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .count { flex: none; color: var(--text-secondary); font-size: .78rem; font-variant-numeric: tabular-nums; }
+        .progress { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; pointer-events: none; }
+        .progress-bar { width: 100%; height: 100%; transform-origin: left; background: var(--success, #2f9e64); }
+        .item[data-type="error"] .progress-bar { background: var(--danger, #dc5555); }
+        .item[data-type="warning"] .progress-bar { background: var(--warning, #c58a22); }
+        .item[data-type="info"] .progress-bar { background: var(--text-secondary); }
         @media (max-width: 600px) { :host { right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); left: 1rem; width: auto; } }
         @media (prefers-reduced-motion: reduce) { .item { transition: none; } }
         :host-context(html.reduce-motion) .item { transition: none; }
@@ -33,7 +37,18 @@ class UIToast extends HTMLElement {
 
   show(message, options = {}) {
     const type = ["success", "error", "warning", "info"].includes(options.type) ? options.type : "info";
+    const textMessage = String(message ?? "");
     const duration = Number.isFinite(options.duration) ? Math.max(0, options.duration) : 3000;
+    const key = JSON.stringify([type, textMessage]);
+    const existing = this.activeNotifications.get(key);
+
+    if (existing && !existing.removed) {
+      existing.count += 1;
+      existing.countElement.textContent = "×" + existing.count;
+      existing.restart(duration);
+      return { dismiss: existing.remove };
+    }
+
     const item = document.createElement("div");
     item.className = "item";
     item.dataset.type = type;
@@ -49,14 +64,17 @@ class UIToast extends HTMLElement {
     icon.innerHTML = '<svg viewBox="0 0 24 24">' + paths[type] + '</svg>';
     const text = document.createElement("p");
     text.className = "message";
-    text.textContent = String(message ?? "");
+    text.textContent = textMessage;
+    const count = document.createElement("span");
+    count.className = "count";
+    count.hidden = true;
     const progress = document.createElement("div");
     progress.className = "progress";
     progress.setAttribute("aria-hidden", "true");
     const bar = document.createElement("div");
     bar.className = "progress-bar";
     progress.append(bar);
-    item.append(icon, text, progress);
+    item.append(icon, text, count, progress);
 
     const stack = this.shadowRoot.querySelector(".stack");
     stack.append(item);
@@ -64,11 +82,9 @@ class UIToast extends HTMLElement {
     requestAnimationFrame(() => item.classList.add("visible"));
 
     const state = {
-      timer: null,
-      remaining: duration,
-      startedAt: 0,
-      pauses: new Set(),
-      removed: false
+      id, key, item, countElement: count, count: 1,
+      timer: null, remaining: duration, startedAt: 0,
+      pauses: new Set(), removed: false
     };
 
     const clearTimer = () => {
@@ -76,14 +92,34 @@ class UIToast extends HTMLElement {
       state.timer = null;
     };
 
-    const remove = () => {
+    state.remove = () => {
       if (state.removed) return;
       state.removed = true;
       clearTimer();
       this.timers.delete(id);
+      if (this.activeNotifications.get(key) === state) this.activeNotifications.delete(key);
       item.classList.remove("visible");
       item.addEventListener("transitionend", () => item.remove(), { once: true });
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) item.remove();
+    };
+
+    const startTimer = () => {
+      if (duration <= 0 || state.pauses.size > 0 || state.removed) return;
+      bar.style.transition = `width ${state.remaining}ms linear`;
+      requestAnimationFrame(() => {
+        if (!state.removed && state.pauses.size === 0) bar.style.width = "0%";
+      });
+      state.startedAt = performance.now();
+      state.timer = setTimeout(state.remove, state.remaining);
+    };
+
+    state.restart = (nextDuration) => {
+      clearTimer();
+      state.remaining = nextDuration;
+      bar.style.transition = "none";
+      bar.style.width = "100%";
+      bar.offsetWidth;
+      startTimer();
     };
 
     const pause = (reason) => {
@@ -91,35 +127,19 @@ class UIToast extends HTMLElement {
       if (state.pauses.size === 0 && state.timer !== null) {
         state.remaining = Math.max(0, state.remaining - (performance.now() - state.startedAt));
         clearTimer();
-        const computedWidth = getComputedStyle(bar).width;
+        bar.style.width = getComputedStyle(bar).width;
         bar.style.transition = "none";
-        bar.style.width = computedWidth;
         bar.offsetWidth;
       }
       state.pauses.add(reason);
-      item.classList.add("paused");
     };
 
     const resume = (reason) => {
       if (state.removed || !state.pauses.delete(reason) || state.pauses.size > 0) return;
-      item.classList.remove("paused");
-      if (duration <= 0) return;
-      requestAnimationFrame(() => {
-        if (state.removed || state.pauses.size > 0) return;
-        bar.style.transition = `width ${state.remaining}ms linear`;
-        bar.style.width = "0%";
-      });
-      state.startedAt = performance.now();
-      state.timer = setTimeout(remove, state.remaining);
+      startTimer();
     };
 
-    if (duration > 0) {
-      bar.style.transition = `width ${duration}ms linear`;
-      requestAnimationFrame(() => { bar.style.width = "0%"; });
-      state.startedAt = performance.now();
-      state.timer = setTimeout(remove, duration);
-    }
-
+    startTimer();
     item.addEventListener("pointerenter", (event) => {
       if (event.pointerType !== "touch") pause("hover");
     });
@@ -132,12 +152,18 @@ class UIToast extends HTMLElement {
     });
 
     this.timers.set(id, state);
-    return { dismiss: remove };
+    this.activeNotifications.set(key, state);
+    return { dismiss: state.remove };
   }
 
   clear() {
-    for (const state of this.timers.values()) clearTimeout(state.timer);
+    for (const state of this.timers.values()) {
+      clearTimeout(state.timer);
+      state.item.remove();
+      state.removed = true;
+    }
     this.timers.clear();
+    this.activeNotifications.clear();
     this.shadowRoot.querySelector(".stack")?.replaceChildren();
   }
 }
