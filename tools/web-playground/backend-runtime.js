@@ -5,7 +5,7 @@ const normalizeBasePath = value => {
   if (typeof value !== "string" || !value.startsWith("/") || /[?#\\\\]/.test(value)) {
     throw new TypeError("backend.basePath must be an absolute URL path.");
   }
-  const normalized = value.replace(/\\/+$/, "");
+  const normalized = value.replace(/\/+$/, "");
   return normalized || "/";
 };
 
@@ -14,7 +14,8 @@ const normalizeRoutePath = value => {
     throw new TypeError("Route keys must be non-empty URL paths.");
   }
   const path = value.startsWith("/") ? value : "/" + value;
-  const segments = path.split("/").slice(1);
+  if (path === "/") return "/";
+  const segments = path.slice(1).split("/");
   if (segments.some(segment => !segment || segment === "." || segment === "..")) {
     throw new TypeError(`Invalid route path: ${value}`);
   }
@@ -23,7 +24,7 @@ const normalizeRoutePath = value => {
 
 const validateTarget = value => {
   if (typeof value !== "string" || !value.trim() || value.startsWith("/") ||
-      value.includes("\\\\") || value.split("/").some(part =>
+      value.includes("\\") || value.split("/").some(part =>
         !part || part === "." || part === ".." || part.startsWith("."))) {
     throw new TypeError("Route targets must be project-relative file paths.");
   }
@@ -75,7 +76,7 @@ export const createBackendRouter = config => {
         if (path !== basePath && !path.startsWith(basePath + "/")) return null;
         path = path.slice(basePath.length) || "/";
       }
-      const actual = path === "/" ? [] : path.replace(/^\\//, "").split("/");
+      const actual = path === "/" ? [] : path.replace(/^\//, "").split("/");
       for (const route of routes) {
         if (route.segments.length !== actual.length) continue;
         const params = Object.create(null);
