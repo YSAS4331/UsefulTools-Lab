@@ -58,6 +58,31 @@ jobs:
             node -e 'const fs = require("node:fs"); const file = process.argv[1]; fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, "utf8"))));' "$file"
           done
 
+      - name: Verify build artifacts
+        run: |
+          echo "=== Build artifact inventory ==="
+          find build -type f -printf '%P (%s bytes)\n' | sort
+
+          echo "=== Verify copied source files ==="
+          for source_dir in assets components managers tools; do
+            while IFS= read -r source_file; do
+              relative_path="${source_file#"$source_dir/"}"
+              if [ ! -f "build/$source_dir/$relative_path" ]; then
+                echo "::error::Missing build artifact: $source_file"
+                exit 1
+              fi
+            done < <(find "$source_dir" -type f)
+          done
+
+          if [ ! -f "build/_headers" ]; then
+            echo "::error::Missing build artifact: _headers"
+            exit 1
+          fi
+
+          echo "All source files are present in build/."
+          echo "=== Components ==="
+          find build/components -type f -printf '%P (%s bytes)\n' | sort
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
