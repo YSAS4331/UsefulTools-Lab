@@ -93,7 +93,7 @@
   text-overflow:ellipsis;
 }
 .stat-card small { color:var(--text-tertiary); font-size:.72rem; line-height:1.45; }
-.stat-primary { border-color:var(--accent-border); background:color-mix(in srgb,var(--accent) 6%,var(--surface-muted)); }
+.stat-primary { border-color:var(--accent-border-strong); background:color-mix(in srgb,var(--accent) 12%,var(--surface-muted)); }
 .stat-primary strong { color:var(--accent-strong); }
 @media(max-width:620px) {
   #tool.character-counter { padding:.85rem; gap:1.25rem; }
