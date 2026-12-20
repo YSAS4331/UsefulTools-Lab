@@ -194,8 +194,17 @@ class UIToast extends HTMLElement {
       touchStart.lastY = event.clientY;
       touchStart.lastTime = now;
 
-      const deltaX = event.clientX - touchStart.x;
-      const deltaY = event.clientY - touchStart.y;
+      const rawX = event.clientX - touchStart.x;
+      const rawY = event.clientY - touchStart.y;
+      if (!touchStart.axis && Math.hypot(rawX, rawY) >= 8) {
+        touchStart.axis = Math.abs(rawX) >= Math.abs(rawY) ? "horizontal" : "vertical";
+      }
+      if (!touchStart.axis) return;
+
+      const deltaX = touchStart.axis === "horizontal" ? rawX : 0;
+      const deltaY = touchStart.axis === "vertical" && rawY < 0 ? rawY : 0;
+      touchStart.deltaX = deltaX;
+      touchStart.deltaY = deltaY;
       item.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
       item.style.opacity = String(Math.max(0.35, 1 - Math.hypot(deltaX, deltaY) / 260));
     });
@@ -205,13 +214,14 @@ class UIToast extends HTMLElement {
       const gesture = touchStart;
       touchStart = null;
 
-      const deltaX = event.clientX - gesture.x;
-      const deltaY = event.clientY - gesture.y;
-      const distance = Math.hypot(deltaX, deltaY);
-      const velocity = Math.hypot(gesture.velocityX, gesture.velocityY);
-      const horizontal = Math.abs(deltaX) > Math.abs(deltaY);
-      const validDirection = horizontal || deltaY < 0;
-      const shouldDismiss = validDirection && (
+      const rawX = event.clientX - gesture.x;
+      const rawY = event.clientY - gesture.y;
+      const horizontal = gesture.axis === "horizontal";
+      const deltaX = horizontal ? rawX : 0;
+      const deltaY = !horizontal && gesture.axis === "vertical" && rawY < 0 ? rawY : 0;
+      const distance = Math.abs(horizontal ? deltaX : deltaY);
+      const velocity = Math.abs(horizontal ? gesture.velocityX : gesture.velocityY);
+      const shouldDismiss = Boolean(gesture.axis) && distance > 0 && (
         distance >= swipeDistance ||
         (distance >= flickDistance && velocity >= flickVelocity)
       );
@@ -225,8 +235,8 @@ class UIToast extends HTMLElement {
       swiped = true;
       clearTimer();
       const rect = item.getBoundingClientRect();
-      const targetX = horizontal ? Math.sign(deltaX) * (window.innerWidth + rect.width) : deltaX;
-      const targetY = horizontal ? deltaY : -rect.bottom - rect.height;
+      const targetX = horizontal ? Math.sign(deltaX) * (window.innerWidth + rect.width) : 0;
+      const targetY = horizontal ? 0 : -rect.bottom - rect.height;
       const speed = Math.max(velocity, flickVelocity);
       const duration = Math.min(220, Math.max(90, distance / speed));
       item.style.transition = `transform ${duration}ms cubic-bezier(.2,.75,.3,1), opacity ${duration}ms ease-out`;
