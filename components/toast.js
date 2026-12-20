@@ -45,6 +45,7 @@ class UIToast extends HTMLElement {
     if (existing && !existing.removed) {
       existing.count += 1;
       existing.countElement.textContent = "×" + existing.count;
+      existing.countElement.hidden = false;
       existing.restart(duration);
       return { dismiss: existing.remove };
     }
