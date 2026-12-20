@@ -1072,7 +1072,7 @@ const init = async (context = {}) => {
         window.fetch = async (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
           const isNamedRoot = /^vfs:\/\//i.test(raw);
-          if (!isNamedRoot && /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw)) return nativeFetch(input, init);
+          if (!isNamedRoot && (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//"))) return nativeFetch(input, init);
           if (isNamedRoot && init?.method && !["GET", "HEAD"].includes(String(init.method).toUpperCase())) {
             return new Response(null, { status: 405 });
           }
@@ -1105,7 +1105,7 @@ const init = async (context = {}) => {
           constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; this._headers=new Headers(); }
           open(method,url,async=true) {
             this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
-            if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url) && !/^vfs:\\/\\//i.test(this._url)) {
+            if ((/^[a-z][a-z0-9+.-]*:/i.test(this._url) || this._url.startsWith("//")) && !this._url.toLowerCase().startsWith("vfs://")) {
               this._native=new NativeXHR(); this._native.open(method,url,async);
               for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
             }
