@@ -7,7 +7,7 @@ class ToolSelect extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>
-        :host { display: inline-block; position: relative; min-width: 0; color: var(--text-primary); font: inherit; }
+        :host { display: inline-block; position: relative; min-width: 10rem; max-width: 100%; color: var(--text-primary); font: inherit; }
         .trigger {
           box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
           gap: .8rem; width: 100%; min-height: 2.5rem; padding: .55rem .75rem;
