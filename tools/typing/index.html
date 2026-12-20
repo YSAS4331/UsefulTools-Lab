@@ -45,7 +45,11 @@
         </header>
         <section id="tool" class="typing-game" aria-label="Typing Practice">
           <div class="typing-options">
-            <label class="typing-checkbox"><input id="furigana-toggle" type="checkbox"><span>ふりがなを表示</span></label>
+            <label class="typing-switch">
+              <span>ふりがなを表示</span>
+              <input id="furigana-toggle" type="checkbox" role="switch">
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
             <label class="typing-switch">
               <span>キーボードを表示</span>
               <input id="keyboard-toggle" type="checkbox" role="switch" checked>
@@ -60,7 +64,7 @@
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
             <p>単語・熟語・四字熟語・ことわざなど、さまざまな日本語のお題を通して、タイピングと語彙を一緒に練習できます。入力したローマ字はリアルタイムで反映され、お題の意味も確認できます。</p>
-            <p>「ふりがなを表示」はチェックボックスで、お題の読み方を表示できます。「キーボードを表示」はトグルスイッチで、画面下部のキーボード表示を切り替えられます。複数のローマ字入力方式にも対応しています。</p>
+            <p>「ふりがなを表示」と「キーボードを表示」は、どちらもトグルスイッチで表示を切り替えられます。複数のローマ字入力方式にも対応しています。</p>
           </section>
           <section>
             <h2><i data-lucide="lightbulb"></i>使い方</h2>
