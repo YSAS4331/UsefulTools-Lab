@@ -1,4 +1,8 @@
 #tool {
+  max-height:none;
+  min-height:0;
+}
+#tool {
   display:flex;
   flex-direction:column;
   gap:var(--space-3);
