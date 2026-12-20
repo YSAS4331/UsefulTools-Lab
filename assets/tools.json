@@ -242,6 +242,41 @@
         "URLデコード",
         "パーセントエンコード"
       ]
+    },
+    "color-converter": {
+      "id": "f0a3e7d4-4d5e-6f70-b123-334455667788",
+      "genres": [
+        "converter"
+      ],
+      "title": "カラーコード変換",
+      "description": "HEX・RGB・HSLのカラーコードを相互に変換できます。",
+      "url": "/tools/color-converter/",
+      "icon": "palette",
+      "keywords": [
+        "color converter",
+        "カラーコード",
+        "HEX",
+        "RGB",
+        "HSL",
+        "色変換"
+      ]
+    },
+    "text-diff": {
+      "id": "a1b4f8e5-5e6f-7081-c234-445566778899",
+      "genres": [
+        "text"
+      ],
+      "title": "テキスト比較",
+      "description": "2つの文章を比較して、追加・削除された行を確認できます。",
+      "url": "/tools/text-diff/",
+      "icon": "git-compare-arrows",
+      "keywords": [
+        "text diff",
+        "diff checker",
+        "テキスト比較",
+        "差分比較",
+        "文章比較"
+      ]
     }
   },
   "genres": {
