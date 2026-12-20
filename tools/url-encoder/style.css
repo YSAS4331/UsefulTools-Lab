@@ -182,19 +182,6 @@
   color:#fff;
 }
 
-#url-status {
-  min-height:1.2em;
-  margin:0;
-  color:var(--text-tertiary);
-  font-size:.8rem;
-  line-height:1.55;
-  overflow-wrap:anywhere;
-}
-
-#url-status[data-state="error"] {
-  color:var(--text-primary);
-}
-
 @media(max-width:700px) {
   #tool.url-encoder {
     gap:var(--space-3);
