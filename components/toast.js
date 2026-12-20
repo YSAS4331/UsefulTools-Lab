@@ -11,9 +11,9 @@ class UIToast extends HTMLElement {
     if (this.shadowRoot.hasChildNodes()) return;
     this.shadowRoot.innerHTML = `
       <style>
-        :host { position: fixed; z-index: 12000; right: 1.25rem; bottom: 1.25rem; display: block; width: min(24rem, calc(100vw - 2rem)); pointer-events: none; color: var(--text-primary); }
+        :host { position: fixed; z-index: 12000; top: 1.25rem; right: 1.25rem; display: block; width: min(24rem, calc(100vw - 2rem)); pointer-events: none; color: var(--text-primary); }
         .stack { display: flex; flex-direction: column; gap: .6rem; }
-        .item { position: relative; display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md, 9px); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / .12); opacity: 0; transform: translateY(.5rem); transition: opacity .18s ease, transform .18s ease; pointer-events: auto; overflow: hidden; cursor: default; }
+        .item { position: relative; display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md, 9px); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / .12); opacity: 0; transform: translateY(-.5rem); transition: opacity .18s ease, transform .18s ease; pointer-events: auto; overflow: hidden; cursor: default; touch-action: none; }
         .item.visible { opacity: 1; transform: translateY(0); }
         .icon { display: grid; place-items: center; flex: none; width: 1.15rem; height: 1.15rem; color: var(--success, #2f9e64); }
         .item[data-type="error"] .icon { color: var(--danger, #dc5555); }
@@ -27,7 +27,7 @@ class UIToast extends HTMLElement {
         .item[data-type="error"] .progress-bar { background: var(--danger, #dc5555); }
         .item[data-type="warning"] .progress-bar { background: var(--warning, #c58a22); }
         .item[data-type="info"] .progress-bar { background: var(--text-secondary); }
-        @media (max-width: 600px) { :host { right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); left: 1rem; width: auto; } }
+        @media (max-width: 600px) { :host { top: calc(1rem + env(safe-area-inset-top, 0px)); right: 1rem; left: 1rem; width: auto; } }
         @media (prefers-reduced-motion: reduce) { .item { transition: none; } }
         :host-context(html.reduce-motion) .item { transition: none; }
       </style>
@@ -48,6 +48,10 @@ class UIToast extends HTMLElement {
       existing.countElement.hidden = false;
       existing.restart(duration);
       return { dismiss: existing.remove };
+    }
+
+    if (matchMedia("(max-width: 600px)").matches) {
+      for (const state of this.timers.values()) state.remove(true);
     }
 
     const item = document.createElement("div");
@@ -93,15 +97,18 @@ class UIToast extends HTMLElement {
       state.timer = null;
     };
 
-    state.remove = () => {
+    state.remove = (immediate = false) => {
       if (state.removed) return;
       state.removed = true;
       clearTimer();
       this.timers.delete(id);
       if (this.activeNotifications.get(key) === state) this.activeNotifications.delete(key);
+      if (immediate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        item.remove();
+        return;
+      }
       item.classList.remove("visible");
       item.addEventListener("transitionend", () => item.remove(), { once: true });
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) item.remove();
     };
 
     const startTimer = () => {
@@ -147,7 +154,36 @@ class UIToast extends HTMLElement {
     item.addEventListener("pointerleave", () => {
       resume("hover");
     });
+    let touchStart = null;
+    let swiped = false;
+    const swipeThreshold = 48;
+
+    item.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      touchStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+      swiped = false;
+    });
+
+    item.addEventListener("pointerup", (event) => {
+      if (!touchStart || event.pointerId !== touchStart.pointerId) return;
+      const deltaX = event.clientX - touchStart.x;
+      const deltaY = event.clientY - touchStart.y;
+      touchStart = null;
+
+      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < swipeThreshold) return;
+      swiped = true;
+      state.remove(true);
+    });
+
+    item.addEventListener("pointercancel", () => {
+      touchStart = null;
+    });
+
     item.addEventListener("click", () => {
+      if (swiped) {
+        swiped = false;
+        return;
+      }
       if (state.pauses.has("tap")) resume("tap");
       else pause("tap");
     });
