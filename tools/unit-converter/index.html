@@ -4,7 +4,7 @@
   <title>単位変換ツール - UsefulTools</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="長さ・重さ・面積・体積・速度・温度・時間・データ容量をまとめて一括変換できます。">
+  <meta name="description" content="長さ・重さから電気・物理・工学まで、幅広い単位をまとめて一括変換できます。">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="manifest" href="/assets/manifest.json">
   <link rel="stylesheet" href="/assets/styles/loading.css">
@@ -52,9 +52,38 @@
                 <option value="area">面積</option>
                 <option value="volume">体積</option>
                 <option value="speed">速度</option>
+                <option value="acceleration">加速度</option>
                 <option value="temperature">温度</option>
                 <option value="time">時間</option>
                 <option value="data">データ容量</option>
+                <option value="dataRate">データ転送速度</option>
+                <option value="force">力</option>
+                <option value="pressure">圧力</option>
+                <option value="energy">エネルギー・仕事</option>
+                <option value="power">仕事率・電力</option>
+                <option value="torque">トルク</option>
+                <option value="density">密度</option>
+                <option value="frequency">周波数</option>
+                <option value="angle">角度</option>
+                <option value="current">電流</option>
+                <option value="voltage">電圧</option>
+                <option value="resistance">電気抵抗</option>
+                <option value="charge">電荷</option>
+                <option value="capacitance">静電容量</option>
+                <option value="inductance">インダクタンス</option>
+                <option value="magneticFlux">磁束</option>
+                <option value="magneticFluxDensity">磁束密度</option>
+                <option value="illuminance">照度</option>
+                <option value="luminousFlux">光束</option>
+                <option value="luminousIntensity">光度</option>
+                <option value="flow">体積流量</option>
+                <option value="massFlow">質量流量</option>
+                <option value="dynamicViscosity">粘度（粘性係数）</option>
+                <option value="kinematicViscosity">動粘度</option>
+                <option value="concentration">質量濃度</option>
+                <option value="radioactivity">放射能</option>
+                <option value="absorbedDose">吸収線量</option>
+                <option value="equivalentDose">線量当量</option>
               </select></tool-select>
             </div>
             <div class="input-field">
@@ -77,12 +106,12 @@
         <footer class="tool-details">
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
-            <p>長さ・重さ・面積・体積・速度・温度・時間・データ容量の8カテゴリに対応した一括単位変換ツールです。</p>
+            <p>長さ・重さ・面積・体積・速度・加速度・温度・時間・データ容量・データ転送速度・力・圧力・エネルギー・仕事率・トルク・密度・周波数・角度・電気・磁気・光・流量・粘度・濃度・放射線など、37カテゴリに対応しています。</p>
             <p>変換処理はブラウザ内で行われます。入力した数値がサーバーへ送信されることはありません。</p>
           </section>
           <section>
             <h2><i data-lucide="book-open"></i>対応している単位</h2>
-            <p>メートル法やヤード・ポンド法など、日常生活や開発でよく使う単位を収録しています。データ容量はSI単位（1 kB = 1,000 B）とIEC単位（1 KiB = 1,024 B）を区別しています。</p>
+            <p>SI単位を中心に、メートル法・ヤードポンド法・日本の慣用単位・工学単位などを収録しています。データ容量とデータ転送速度はSI単位とIEC単位を区別しています。</p>
             <p>温度は摂氏・華氏・ケルビンの相互変換に対応しています。</p>
           </section>
         </footer>
