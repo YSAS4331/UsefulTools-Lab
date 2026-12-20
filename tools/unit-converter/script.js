@@ -76,7 +76,7 @@
   const mul = (a,b) => rational(a.n*b.n,a.d*b.d);
   const div = (a,b) => rational(a.n*b.d,a.d*b.n);
   const parseDecimal = value => {
-    const match = String(value).trim().match(/^([+-]?)(\\d*)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/);
+    const match = String(value).trim().match(/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
     if (!match || (!match[2] && !match[3])) return null;
     const fraction = match[3] || "";
     const digits = (match[2] || "0") + fraction;
@@ -111,7 +111,7 @@
       if (point <= 0) output = "0." + "0".repeat(-point) + digits;
       else if (point >= digits.length) output = digits + "0".repeat(point-digits.length);
       else output = digits.slice(0,point) + "." + digits.slice(point);
-      if (output.includes(".")) output = output.replace(/0+$/,"").replace(/\\.$/,"");
+      if (output.includes(".")) output = output.replace(/0+$/,"").replace(/\.$/,"");
     }
     return (negative ? "-" : "") + output;
   };
