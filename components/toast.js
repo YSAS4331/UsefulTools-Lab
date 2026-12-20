@@ -13,7 +13,7 @@ class UIToast extends HTMLElement {
       <style>
         :host { position: fixed; z-index: 12000; top: 1.25rem; right: 1.25rem; display: block; width: min(24rem, calc(100vw - 2rem)); pointer-events: none; color: var(--text-primary); }
         .stack { display: flex; flex-direction: column; gap: .6rem; }
-        .item { position: relative; display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md, 9px); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / .12); opacity: 0; transform: translateY(-.5rem); transition: opacity .18s ease, transform .18s ease; pointer-events: auto; overflow: hidden; cursor: default; touch-action: none; }
+        .item { position: relative; display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md, 9px); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / .12); opacity: 0; transform: translateY(-.5rem); transition: opacity .18s ease, transform .18s ease; pointer-events: auto; overflow: hidden; cursor: default; touch-action: none; will-change: transform, opacity; }
         .item.visible { opacity: 1; transform: translateY(0); }
         .icon { display: grid; place-items: center; flex: none; width: 1.15rem; height: 1.15rem; color: var(--success, #2f9e64); }
         .item[data-type="error"] .icon { color: var(--danger, #dc5555); }
@@ -156,27 +156,90 @@ class UIToast extends HTMLElement {
     });
     let touchStart = null;
     let swiped = false;
-    const swipeThreshold = 48;
+    const swipeDistance = 64;
+    const flickDistance = 14;
+    const flickVelocity = 0.45;
+
+    const resetSwipe = () => {
+      item.style.transition = "";
+      item.style.transform = "";
+      item.style.opacity = "";
+    };
 
     item.addEventListener("pointerdown", (event) => {
-      if (event.pointerType !== "touch") return;
-      touchStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+      if (event.pointerType !== "touch" || state.removed) return;
+      touchStart = {
+        x: event.clientX,
+        y: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        lastTime: performance.now(),
+        velocityX: 0,
+        velocityY: 0,
+        pointerId: event.pointerId
+      };
       swiped = false;
+      pause("gesture");
+      item.style.transition = "none";
+      item.setPointerCapture?.(event.pointerId);
+    });
+
+    item.addEventListener("pointermove", (event) => {
+      if (!touchStart || event.pointerId !== touchStart.pointerId) return;
+      const now = performance.now();
+      const elapsed = Math.max(1, now - touchStart.lastTime);
+      touchStart.velocityX = (event.clientX - touchStart.lastX) / elapsed;
+      touchStart.velocityY = (event.clientY - touchStart.lastY) / elapsed;
+      touchStart.lastX = event.clientX;
+      touchStart.lastY = event.clientY;
+      touchStart.lastTime = now;
+
+      const deltaX = event.clientX - touchStart.x;
+      const deltaY = event.clientY - touchStart.y;
+      item.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
+      item.style.opacity = String(Math.max(0.35, 1 - Math.hypot(deltaX, deltaY) / 260));
     });
 
     item.addEventListener("pointerup", (event) => {
       if (!touchStart || event.pointerId !== touchStart.pointerId) return;
-      const deltaX = event.clientX - touchStart.x;
-      const deltaY = event.clientY - touchStart.y;
+      const gesture = touchStart;
       touchStart = null;
 
-      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < swipeThreshold) return;
+      const deltaX = event.clientX - gesture.x;
+      const deltaY = event.clientY - gesture.y;
+      const distance = Math.hypot(deltaX, deltaY);
+      const velocity = Math.hypot(gesture.velocityX, gesture.velocityY);
+      const horizontal = Math.abs(deltaX) > Math.abs(deltaY);
+      const validDirection = horizontal || deltaY < 0;
+      const shouldDismiss = validDirection && (
+        distance >= swipeDistance ||
+        (distance >= flickDistance && velocity >= flickVelocity)
+      );
+
+      if (!shouldDismiss) {
+        resetSwipe();
+        resume("gesture");
+        return;
+      }
+
       swiped = true;
-      state.remove(true);
+      clearTimer();
+      const rect = item.getBoundingClientRect();
+      const targetX = horizontal ? Math.sign(deltaX) * (window.innerWidth + rect.width) : deltaX;
+      const targetY = horizontal ? deltaY : -rect.bottom - rect.height;
+      const speed = Math.max(velocity, flickVelocity);
+      const duration = Math.min(220, Math.max(90, distance / speed));
+      item.style.transition = `transform ${duration}ms cubic-bezier(.2,.75,.3,1), opacity ${duration}ms ease-out`;
+      item.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+      item.style.opacity = "0";
+      setTimeout(() => state.remove(true), duration);
     });
 
     item.addEventListener("pointercancel", () => {
+      if (!touchStart) return;
       touchStart = null;
+      resetSwipe();
+      resume("gesture");
     });
 
     item.addEventListener("click", () => {
