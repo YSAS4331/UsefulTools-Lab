@@ -25,8 +25,9 @@ class ToolSelect extends HTMLElement {
         .chevron { width: .85rem; height: .85rem; flex: none; color: var(--text-tertiary); transition: transform .16s ease; }
         :host([open]) .chevron { transform: rotate(180deg); }
         .menu {
-          position: absolute; z-index: 1000; inset: calc(100% + .35rem) 0 auto;
-          max-height: min(18rem, 45vh); overflow-y: auto; overscroll-behavior: contain;
+          position: absolute; z-index: 1000; inset: calc(100% + .35rem) auto auto 0;
+          width: max-content; min-width: 100%; max-width: calc(100vw - 2rem);
+          box-sizing: border-box; max-height: min(18rem, 45vh); overflow: auto; overscroll-behavior: contain;
           padding: .3rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 8px);
           background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .12);
           opacity: 0; visibility: hidden; transform: translateY(-4px);
@@ -34,7 +35,8 @@ class ToolSelect extends HTMLElement {
         }
         :host([open]) .menu { opacity: 1; visibility: visible; transform: translateY(0); }
         .option {
-          display: block; width: 100%; padding: .55rem .65rem; border: 0; border-radius: calc(var(--radius-md, 8px) - 2px);
+          display: block; width: 100%; box-sizing: border-box; padding: .55rem .65rem; border: 0; border-radius: calc(var(--radius-md, 8px) - 2px);
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
           background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
         }
         .option:hover { background: var(--surface-hover); }
