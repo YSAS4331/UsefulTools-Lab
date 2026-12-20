@@ -29,6 +29,7 @@
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:var(--space-3);
   min-width:0;
+  align-items:stretch;
 }
 
 #tool.url-encoder .url-pane {
@@ -77,6 +78,13 @@
 }
 
 #tool.url-encoder .url-result-list { list-style:none; overflow-y:auto; }
+
+@media(min-width:701px) {
+  #tool.url-encoder .url-pane textarea,
+  #tool.url-encoder .url-result-list {
+    flex:1 1 auto;
+  }
+}
 #tool.url-encoder .url-result-item {
   display:flex;
   align-items:flex-start;
