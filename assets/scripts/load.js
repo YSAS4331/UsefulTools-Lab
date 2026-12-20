@@ -5,6 +5,7 @@ import "/components/collapse.js";
 import "/components/switch.js";
 import "/components/modal.js";
 import "/components/overlay.js";
+import "/components/toast.js";
 import "/components/button.js";
 import "/components/menu.js";
 import "/components/search.js";
