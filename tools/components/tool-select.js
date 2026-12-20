@@ -61,7 +61,7 @@ class ToolSelect extends HTMLElement {
 
     this.render();
     this.trigger.addEventListener("click", () => this.toggle());
-    this.trigger.addEventListener("keydown", (event) => this.onKeydown(event));
+    root.addEventListener("keydown", (event) => this.onKeydown(event));
     this.menu.addEventListener("click", (event) => {
       const option = event.target.closest("[data-index]");
       if (option) this.choose(Number(option.dataset.index));
