@@ -29,7 +29,7 @@
       <script type="application/json" id="tool-settings">
 {
   "pc-recommended": true,
-  "components": ["tool-status", "tool-toolbar"]
+  "components": ["tool-select", "tool-status", "tool-toolbar"]
 }
       </script>
       <article class="tool-container">
@@ -45,10 +45,10 @@
         <div id="tool" class="url-encoder">
           <div class="url-toolbar">
             <label for="url-mode">変換対象</label>
-            <select id="url-mode">
+            <tool-select class="url-mode-select"><select id="url-mode" aria-label="変換対象">
               <option value="component">テキスト全体</option>
               <option value="query">URLのパラメータ値</option>
-            </select>
+            </select></tool-select>
             <span id="url-mode-help">各行全体を変換します。</span>
           </div>
 
