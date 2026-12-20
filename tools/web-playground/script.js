@@ -1,4 +1,5 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
+import { createBackendRouter } from "./backend-runtime.js";
 import { enableModuleCompletionContext } from "./module-completion.js";
 import { loadToolComponents } from "/tools/components/loader.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
@@ -299,6 +300,7 @@ const init = async (context = {}) => {
   let editorCleanup = null;
   let parserTools = null;
   let runId = 0;
+  let backendRouter = null;
   let previewBlobUrls = [];
   let imagePreviewUrl = null;
   let svgPreviewUrl = null;
@@ -829,6 +831,17 @@ const init = async (context = {}) => {
     setStatus("依存関係を解析しています…");
     try {
       const projectFiles = await readProjectSnapshot();
+      backendRouter = null;
+      const backendConfigFile = projectFiles["playground-config.json"];
+      if (backendConfigFile) {
+        try {
+          backendRouter = createBackendRouter(JSON.parse(backendConfigFile.content));
+          if (backendRouter) log("info", ["疑似バックエンドランタイムを有効化しました。", backendRouter.basePath]);
+        } catch (error) {
+          log("error", ["playground-config.json:", error.message]);
+          setStatus("バックエンド設定を読み込めませんでした", true);
+        }
+      }
       const filesByRoot = new Map([[activeRoot, projectFiles]]);
       for (const [rootName, project] of projects) {
         if (rootName === activeRoot) continue;
@@ -1004,7 +1017,40 @@ const init = async (context = {}) => {
         const nativeFetch = window.fetch.bind(window);
         const pendingVfsFetches = new Map();
         let nextVfsFetchId = 0;
-        addEventListener("message", event => {
+        const runBackendRequest = async data => {
+          try {
+            const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(data.backendSource);
+            const backendModule = await import(moduleUrl);
+            if (typeof backendModule.onRequest !== "function") {
+              throw new TypeError("Backend module must export an onRequest(context) function.");
+            }
+            const method = String(data.method || "GET").toUpperCase();
+            const request = new Request(data.url, {
+              method,
+              headers: data.requestHeaders || [],
+              body: method === "GET" || method === "HEAD" ? undefined : (data.requestBody ?? undefined)
+            });
+            const response = await backendModule.onRequest({
+              request,
+              env: Object.freeze(data.env || {}),
+              params: Object.freeze(data.params || {})
+            });
+            if (!(response instanceof Response)) {
+              throw new TypeError("onRequest(context) must return a Response.");
+            }
+            return response;
+          } catch (error) {
+            send("error", ["[backend]", error?.stack || error?.message || error]);
+            return new Response(JSON.stringify({
+              error: "Backend execution failed",
+              message: String(error?.message || error)
+            }), {
+              status: 500,
+              headers: { "Content-Type": "application/json; charset=utf-8" }
+            });
+          }
+        };
+        addEventListener("message", async event => {
           const data = event.data;
           if (event.source !== parent || !data?.__webPlaygroundFetch || data.runId !== playgroundRunId) return;
           const pending = pendingVfsFetches.get(data.id);
@@ -1014,21 +1060,44 @@ const init = async (context = {}) => {
             pending.reject(new TypeError(data.error));
             return;
           }
+          if (typeof data.backendSource === "string") {
+            pending.resolve(await runBackendRequest(data));
+            return;
+          }
           pending.resolve(new Response(data.body ?? null, {
             status: data.status,
             headers: data.headers
           }));
         });
-        window.fetch = (input, init) => {
+        window.fetch = async (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
-          const isNamedRoot = /^vfs:\\/\\//i.test(raw);
-          if (!isNamedRoot && /^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);
-          const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
-          if (method !== "GET" && method !== "HEAD") return isNamedRoot ? Promise.resolve(new Response(null, { status: 405 })) : nativeFetch(input, init);
+          const isNamedRoot = /^vfs:\/\//i.test(raw);
+          if (!isNamedRoot && /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw)) return nativeFetch(input, init);
+          if (isNamedRoot && init?.method && !["GET", "HEAD"].includes(String(init.method).toUpperCase())) {
+            return new Response(null, { status: 405 });
+          }
+          const requestUrl = isNamedRoot ? raw : new URL(raw, "https://playground.local/").href;
+          const request = isNamedRoot ? null : input instanceof Request
+            ? new Request(input, init)
+            : new Request(requestUrl, init);
+          const method = String(request?.method || init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+          const requestBody = request && method !== "GET" && method !== "HEAD"
+            ? await request.arrayBuffer()
+            : null;
+          const requestHeaders = request ? [...request.headers] : [];
           const id = ++nextVfsFetchId;
           return new Promise((resolve, reject) => {
             pendingVfsFetches.set(id, { resolve, reject });
-            parent.postMessage({ __webPlaygroundFetch: true, runId: playgroundRunId, id, path: raw, method }, "*");
+            parent.postMessage({
+              __webPlaygroundFetch: true,
+              runId: playgroundRunId,
+              id,
+              path: requestUrl,
+              url: requestUrl,
+              method,
+              requestHeaders,
+              requestBody
+            }, "*");
           });
         };
         const NativeXHR = window.XMLHttpRequest;
@@ -2011,31 +2080,48 @@ const init = async (context = {}) => {
       let status = 200;
       let body = null;
       let mime = "application/octet-stream";
+      let backendSource = null;
+      let backendParams = null;
       try {
-        const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
-        if (!resolved) throw new Error("Invalid VFS URL");
-        const { root: rootName, path: normalized } = resolved;
-        await fsWriteQueue;
-        const project = rootName === activeRoot ? { files } : projects.get(rootName);
-        const metadata = project?.files.get(normalized);
-        if (!metadata) {
+        const requestUrl = new URL(data.path, "https://playground.local/");
+        const backendRoute = backendRouter?.match(requestUrl.pathname);
+        if (backendRoute) {
+          await fsWriteQueue;
+          const backendFile = files.get(backendRoute.file);
+          if (!backendFile || backendFile.binary) {
+            status = 404;
+          } else {
+            backendSource = await readVfsFile(backendRoute.file);
+            backendParams = backendRoute.params;
+          }
+        } else if (backendRouter?.contains(requestUrl.pathname)) {
           status = 404;
         } else {
-          const fullPath = [rootName, normalized].filter(Boolean).join("/");
-          const bytes = await fs.readFile("/" + fullPath);
-          body = data.method === "HEAD" ? null : bytes;
-          const extension = normalized.split(".").pop().toLowerCase();
-          const mimeTypes = {
-            html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8",
-            css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
-            mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8",
-            txt: "text/plain; charset=utf-8", svg: "image/svg+xml",
-            png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
-            gif: "image/gif", webp: "image/webp", avif: "image/avif",
-            ico: "image/x-icon", woff: "font/woff", woff2: "font/woff2",
-            mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff", mid: "audio/midi", midi: "audio/midi", weba: "audio/webm", mp4: "video/mp4", pdf: "application/pdf"
-          };
-          mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
+          const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
+          if (!resolved) throw new Error("Invalid VFS URL");
+          const { root: rootName, path: normalized } = resolved;
+          await fsWriteQueue;
+          const project = rootName === activeRoot ? { files } : projects.get(rootName);
+          const metadata = project?.files.get(normalized);
+          if (!metadata) {
+            status = 404;
+          } else {
+            const fullPath = [rootName, normalized].filter(Boolean).join("/");
+            const bytes = await fs.readFile("/" + fullPath);
+            body = data.method === "HEAD" ? null : bytes;
+            const extension = normalized.split(".").pop().toLowerCase();
+            const mimeTypes = {
+              html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8",
+              css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
+              mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8",
+              txt: "text/plain; charset=utf-8", svg: "image/svg+xml",
+              png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+              gif: "image/gif", webp: "image/webp", avif: "image/avif",
+              ico: "image/x-icon", woff: "font/woff", woff2: "font/woff2",
+              mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff", mid: "audio/midi", midi: "audio/midi", weba: "audio/webm", mp4: "video/mp4", pdf: "application/pdf"
+            };
+            mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
+          }
         }
       } catch (error) {
         status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
@@ -2047,7 +2133,14 @@ const init = async (context = {}) => {
         id: data.id,
         status,
         body,
-        headers: { "Content-Type": mime }
+        headers: { "Content-Type": mime },
+        backendSource,
+        env: backendRouter?.env || {},
+        params: backendParams,
+        url: data.url,
+        method: data.method,
+        requestHeaders: data.requestHeaders,
+        requestBody: data.requestBody
       }, "*");
       return;
     }
