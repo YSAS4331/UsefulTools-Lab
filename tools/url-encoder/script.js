@@ -1,5 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 
+const COPY_FEEDBACK_DURATION = 1800;
+
 let cleanup;
 
 function transformQueryValues(value, direction) {
@@ -127,7 +129,7 @@ export function init() {
             copy.setAttribute("aria-label", result.line + "行目の結果をコピー");
             copy.title = "この行をコピー";
             if (createIcons && lucideIcons) createIcons({ icons: lucideIcons, root: copy });
-          }, 1800);
+          }, COPY_FEEDBACK_DURATION);
           status.textContent = result.line + "行目をコピーしました。";
           status.dataset.state = "success";
         } catch {
