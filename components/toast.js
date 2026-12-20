@@ -104,7 +104,7 @@ class UIToast extends HTMLElement {
     };
 
     const startTimer = () => {
-      if (duration <= 0 || state.pauses.size > 0 || state.removed) return;
+      if (state.remaining <= 0 || state.pauses.size > 0 || state.removed) return;
       bar.style.transition = `width ${state.remaining}ms linear`;
       requestAnimationFrame(() => {
         if (!state.removed && state.pauses.size === 0) bar.style.width = "0%";
