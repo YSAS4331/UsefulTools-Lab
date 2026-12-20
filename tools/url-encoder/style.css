@@ -81,7 +81,7 @@
   display:flex;
   align-items:flex-start;
   gap:.75rem;
-  padding:.7rem 0;
+  padding:.85rem 0;
   border-bottom:1px solid var(--border-subtle);
 }
 #tool.url-encoder .url-result-item:last-child { border-bottom:0; }
@@ -106,15 +106,14 @@
   place-items:center;
   width:2rem;
   height:2rem;
-  border:1px solid var(--border-subtle);
-  border-radius:var(--radius-md);
-  background:var(--surface);
+  border:0;
+  border-radius:0;
+  background:transparent;
   color:var(--text-secondary);
   cursor:pointer;
 }
 #tool.url-encoder .url-result-copy:hover:not(:disabled) {
-  border-color:var(--accent-border-strong);
-  background:var(--surface-hover);
+  background:transparent;
   color:var(--accent-strong);
 }
 #tool.url-encoder .url-result-copy:disabled { opacity:.35; cursor:not-allowed; }
