@@ -61,7 +61,6 @@ export function init() {
   const encodeButton = $("#url-encode");
   const decodeButton = $("#url-decode");
   const clearButton = $("#url-clear");
-  const copyButton = $("#url-copy");
 
   const controller = new AbortController();
   const { signal } = controller;
@@ -72,35 +71,87 @@ export function init() {
       : "入力された各行を encodeURIComponent / decodeURIComponent で変換します。";
   };
 
+  const renderResults = (results) => {
+    output.replaceChildren();
+
+    if (!results.length) {
+      const empty = document.createElement("li");
+      empty.className = "url-result-empty";
+      empty.textContent = "変換結果がここに表示されます";
+      output.append(empty);
+      return;
+    }
+
+    results.forEach((result) => {
+      const item = document.createElement("li");
+      item.className = "url-result-item";
+      if (result.error) item.dataset.state = "error";
+
+      const content = document.createElement("div");
+      content.className = "url-result-content";
+
+      const value = document.createElement("code");
+      value.className = "url-result-value";
+      value.textContent = result.value;
+      content.append(value);
+
+      if (result.error) {
+        const error = document.createElement("span");
+        error.className = "url-result-error";
+        error.textContent = result.error;
+        content.append(error);
+      }
+
+      const copy = document.createElement("button");
+      copy.className = "url-result-copy";
+      copy.type = "button";
+      copy.disabled = Boolean(result.error);
+      copy.setAttribute("aria-label", result.line + "行目の結果をコピー");
+      copy.title = "この行をコピー";
+      copy.innerHTML = '<i data-lucide="copy" aria-hidden="true"></i>';
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(result.value);
+          status.textContent = result.line + "行目をコピーしました。";
+          status.dataset.state = "success";
+        } catch {
+          status.textContent = "コピーできませんでした。";
+          status.dataset.state = "error";
+        }
+      });
+
+      item.append(content, copy);
+      output.append(item);
+    });
+
+    if (window.lucide?.createIcons) window.lucide.createIcons({ attrs: { "stroke-width": 1.8 } });
+  };
+
   const run = (direction) => {
     const lines = input.value.split(/\r?\n/);
     const results = [];
     let successCount = 0;
-    const errors = [];
+    let errorCount = 0;
 
     lines.forEach((line, index) => {
-      if (!line.trim()) {
-        results.push("");
-        return;
-      }
+      if (!line.trim()) return;
 
       try {
-        results.push(transformLine(line, direction, mode.value));
+        results.push({ line: index + 1, value: transformLine(line, direction, mode.value) });
         successCount++;
       } catch (error) {
-        results.push(line);
-        errors.push(`${index + 1}行目: ${error.message || "変換できませんでした"}`);
+        results.push({ line: index + 1, value: line, error: error.message || "変換できませんでした" });
+        errorCount++;
       }
     });
 
-    output.value = results.join("\n");
-    copyButton.disabled = successCount === 0;
+    renderResults(results);
 
-    if (errors.length) {
-      status.textContent = `${successCount}件成功、${errors.length}件失敗。\n${errors.join(" / ")}`;
+    if (errorCount) {
+      status.textContent = successCount + "件成功、" + errorCount + "件失敗しました。";
       status.dataset.state = "error";
     } else {
-      status.textContent = `${successCount}件を${direction === "encode" ? "エンコード" : "デコード"}しました。`;
+      status.textContent = successCount + "件を" + (direction === "encode" ? "エンコード" : "デコード") + "しました。";
       status.dataset.state = "success";
     }
   };
@@ -112,28 +163,15 @@ export function init() {
 
   clearButton.addEventListener("click", () => {
     input.value = "";
-    output.value = "";
+    renderResults([]);
     status.textContent = "";
     delete status.dataset.state;
-    copyButton.disabled = true;
     input.focus();
   }, { signal });
 
-  copyButton.addEventListener("click", async () => {
-    if (!output.value) return;
 
-    try {
-      await navigator.clipboard.writeText(output.value);
-      status.textContent = "変換結果をコピーしました。";
-      status.dataset.state = "success";
-    } catch {
-      output.focus();
-      output.select();
-      status.textContent = "自動コピーできませんでした。結果を選択したので手動でコピーしてください。";
-      status.dataset.state = "error";
-    }
-  }, { signal });
 
+  renderResults([]);
   updateModeHelp();
   cleanup = () => controller.abort();
 }
