@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Pages
+name: Build & Deploy to Cloudflare Pages
 
 on:
   push:
@@ -10,15 +10,57 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install minify tools
+        run: npm install -g html-minifier-terser terser clean-css-cli
+
+      - name: Build
+        run: |
+          mkdir build
+          cp -a assets components managers tools _headers build/
+
+          find build -type f -name "*.html" | while read file; do
+            html-minifier-terser \
+              --collapse-whitespace \
+              --remove-comments \
+              --remove-redundant-attributes \
+              --remove-script-type-attributes \
+              --remove-tag-whitespace \
+              --use-short-doctype \
+              --minify-css true \
+              --minify-js true \
+              -o "$file" "$file"
+          done
+
+          find build -type f -name "*.css" | while read file; do
+            cleancss -o "$file" "$file"
+          done
+
+          find build -type f -name "*.js" | while read file; do
+            if [ "$file" = "build/assets/scripts/load.js" ]; then
+              terser "$file" -c -m --module -o "$file"
+            else
+              terser "$file" -c -m -o "$file"
+            fi
+          done
+
+          find build -type f -name "*.json" | while read file; do
+            node -e 'const fs = require("node:fs"); const file = process.argv[1]; fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, "utf8"))));' "$file"
+          done
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=usefultools-lab --branch=main
+          command: pages deploy build --project-name=usefultools-lab --branch=main
