@@ -19,18 +19,6 @@
   font-weight:650;
 }
 
-#tool.url-encoder .url-toolbar select {
-  min-height:2.35rem;
-  min-width:12rem;
-  padding:.45rem .7rem;
-  border:1px solid var(--border-subtle);
-  border-radius:var(--radius-md);
-  background:var(--surface-muted);
-  color:var(--text-primary);
-  font:inherit;
-  font-size:.85rem;
-}
-
 #tool.url-encoder .url-toolbar > span {
   color:var(--text-tertiary);
   font-size:.78rem;
@@ -61,6 +49,11 @@
 #tool.url-encoder .url-pane-heading > span {
   color:var(--text-tertiary);
   font-size:.75rem;
+}
+#tool.url-encoder .url-pane-heading .url-output-label {
+  color:var(--text-secondary);
+  font-size:.85rem;
+  font-weight:650;
 }
 
 #tool.url-encoder .url-pane textarea,
@@ -141,8 +134,7 @@
   gap:.55rem;
 }
 
-#tool.url-encoder .url-actions button,
-#tool.url-encoder .url-copy-button {
+#tool.url-encoder .url-actions button {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -164,17 +156,6 @@
   color:#fff;
 }
 
-#tool.url-encoder .url-copy-button {
-  min-height:2rem;
-  padding:.35rem .65rem;
-  font-size:.76rem;
-}
-
-#tool.url-encoder .url-copy-button:disabled {
-  opacity:.4;
-  cursor:not-allowed;
-}
-
 #tool.url-encoder .url-action-spacer {
   flex:1;
 }
@@ -185,19 +166,13 @@
   color:var(--text-secondary);
 }
 
-#tool.url-encoder .url-actions button:hover:not(:disabled),
-#tool.url-encoder .url-copy-button:hover:not(:disabled) {
+#tool.url-encoder .url-actions button:hover:not(:disabled) {
   border-color:var(--accent-border-strong);
 }
 
 #tool.url-encoder .url-actions .tool-button-primary:hover:not(:disabled) {
   background:color-mix(in srgb,var(--accent) 90%,#000);
   color:#fff;
-}
-
-#tool.url-encoder .url-copy-button i {
-  width:.95rem;
-  height:.95rem;
 }
 
 #url-status {
@@ -226,8 +201,4 @@
   #tool.url-encoder .url-result-list { min-height:180px; }
   #tool.url-encoder .url-result-empty { min-height:150px; }
 
-  #tool.url-encoder .url-toolbar select {
-    flex:1;
-    min-width:0;
-  }
 }
