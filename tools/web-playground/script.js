@@ -2094,8 +2094,6 @@ const init = async (context = {}) => {
             backendSource = await readVfsFile(backendRoute.file);
             backendParams = backendRoute.params;
           }
-        } else if (backendRouter?.contains(requestUrl.pathname)) {
-          status = 404;
         } else {
           const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
           if (!resolved) throw new Error("Invalid VFS URL");
