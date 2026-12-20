@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>単位変換ツール - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="長さ・重さ・面積・体積・速度・温度・時間・データ容量を相互に変換できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script src="/assets/scripts/router.js" type="module"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js?v=1"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "pc-recommended": false,
+  "components": ["tool-select", "tool-input", "tool-toolbar", "tool-status"]
+}
+      </script>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="ruler"></i><span class="tool-name">単位変換ツール</span></h1>
+          <p class="tool-lead">さまざまな単位を、入力するだけでリアルタイムに変換できます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool" class="unit-converter">
+          <section class="converter-panel" aria-label="単位変換">
+            <div class="category-field">
+              <label for="unit-category">変換する単位</label>
+              <tool-select><select id="unit-category">
+                <option value="length">長さ</option>
+                <option value="mass">重さ</option>
+                <option value="area">面積</option>
+                <option value="volume">体積</option>
+                <option value="speed">速度</option>
+                <option value="temperature">温度</option>
+                <option value="time">時間</option>
+                <option value="data">データ容量</option>
+              </select></tool-select>
+            </div>
+
+            <div class="conversion-grid">
+              <div class="unit-field">
+                <label for="unit-from">変換元</label>
+                <tool-input><input id="unit-from-value" type="number" inputmode="decimal" step="any" value="1" aria-label="変換する数値"></tool-input>
+                <tool-select><select id="unit-from"></select></tool-select>
+              </div>
+              <button id="swap-units" class="swap-button" type="button" aria-label="変換元と変換先を入れ替え" title="単位を入れ替え">
+                <i data-lucide="arrow-left-right"></i>
+              </button>
+              <div class="unit-field">
+                <label for="unit-to">変換先</label>
+                <output id="unit-result" class="unit-result" for="unit-from-value unit-from unit-to" aria-live="polite">100</output>
+                <tool-select><select id="unit-to"></select></tool-select>
+              </div>
+            </div>
+            <div class="result-footer">
+              <tool-status id="conversion-status" live="polite">変換結果を表示しています</tool-status>
+              <button id="copy-result" class="copy-result" type="button"><i data-lucide="copy"></i>結果をコピー</button>
+            </div>
+          </section>
+          <p class="converter-note">数値を入力するか、単位を選択すると自動で変換されます。</p>
+        </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>長さ・重さ・面積・体積・速度・温度・時間・データ容量の8カテゴリに対応した単位変換ツールです。</p>
+            <p>変換処理はブラウザ内で行われます。入力した数値がサーバーへ送信されることはありません。</p>
+          </section>
+          <section>
+            <h2><i data-lucide="book-open"></i>対応している単位</h2>
+            <p>メートル法やヤード・ポンド法など、日常生活や開発でよく使う単位を収録しています。データ容量はSI単位（1 kB = 1,000 B）とIEC単位（1 KiB = 1,024 B）を区別しています。</p>
+            <p>温度は摂氏・華氏・ケルビンの相互変換に対応しています。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>
