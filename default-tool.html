@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ツールの説明">
+
+  <title>ツール名 - UsefulTools</title>
+
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script type="module" src="/assets/scripts/router.js"></script>
+
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <script type="application/json" id="tool-settings">
+{
+  "tool-fullscreen": false,
+  "pc-recommended": false
+}
+      </script>
+
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1>
+            <i class="tool-icon" data-lucide="hash"></i>
+            <span class="tool-name">ツール名</span>
+          </h1>
+          <p class="tool-lead">簡単な説明</p>
+
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool"></div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>詳細説明</p>
+          </section>
+          <section>
+            <h3>使い方</h3>
+            <p>使い方の説明</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>
