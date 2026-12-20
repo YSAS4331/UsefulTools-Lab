@@ -4,7 +4,7 @@
   <title>単位変換ツール - UsefulTools</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="長さ・重さ・面積・体積・速度・温度・時間・データ容量を相互に変換できます。">
+  <meta name="description" content="長さ・重さ・面積・体積・速度・温度・時間・データ容量をまとめて一括変換できます。">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="manifest" href="/assets/manifest.json">
   <link rel="stylesheet" href="/assets/styles/loading.css">
@@ -15,7 +15,7 @@
   <script type="module" src="/assets/scripts/load.js"></script>
   <script src="/assets/scripts/router.js" type="module"></script>
   <page-script src="/assets/scripts/tools.js"></page-script>
-  <page-script src="./script.js?v=1"></page-script>
+  <page-script src="./script.js?v=2"></page-script>
 </head>
 <body>
   <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
@@ -29,13 +29,13 @@
       <script type="application/json" id="tool-settings">
 {
   "pc-recommended": false,
-  "components": ["tool-select", "tool-input", "tool-toolbar", "tool-status"]
+  "components": ["tool-select", "tool-input", "tool-status"]
 }
       </script>
       <article class="tool-container">
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="ruler"></i><span class="tool-name">単位変換ツール</span></h1>
-          <p class="tool-lead">さまざまな単位を、入力するだけでリアルタイムに変換できます。</p>
+          <p class="tool-lead">数値と単位を選ぶだけで、同じカテゴリの単位へまとめて変換できます。</p>
           <div class="tool-buttons">
             <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
             <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
@@ -43,9 +43,9 @@
         </header>
 
         <div id="tool" class="unit-converter">
-          <section class="converter-panel" aria-label="単位変換">
+          <section class="converter-panel" aria-label="一括単位変換">
             <div class="category-field">
-              <label for="unit-category">変換する単位</label>
+              <label for="unit-category">カテゴリ</label>
               <tool-select><select id="unit-category">
                 <option value="length">長さ</option>
                 <option value="mass">重さ</option>
@@ -57,34 +57,27 @@
                 <option value="data">データ容量</option>
               </select></tool-select>
             </div>
-
-            <div class="conversion-grid">
-              <div class="unit-field">
-                <label for="unit-from">変換元</label>
-                <tool-input><input id="unit-from-value" type="number" inputmode="decimal" step="any" value="1" aria-label="変換する数値"></tool-input>
-                <tool-select><select id="unit-from"></select></tool-select>
-              </div>
-              <button id="swap-units" class="swap-button" type="button" aria-label="変換元と変換先を入れ替え" title="単位を入れ替え">
-                <i data-lucide="arrow-left-right"></i>
-              </button>
-              <div class="unit-field">
-                <label for="unit-to">変換先</label>
-                <output id="unit-result" class="unit-result" for="unit-from-value unit-from unit-to" aria-live="polite">100</output>
-                <tool-select><select id="unit-to"></select></tool-select>
-              </div>
+            <div class="input-field">
+              <label for="unit-value">変換する数値</label>
+              <tool-input><input id="unit-value" type="number" inputmode="decimal" step="any" value="1"></tool-input>
+              <tool-select><select id="unit-from" aria-label="変換元の単位"></select></tool-select>
             </div>
-            <div class="result-footer">
+            <div class="results-heading">
+              <div>
+                <h2>変換結果</h2>
+                <p>各行のコピーアイコンから結果をコピーできます。</p>
+              </div>
               <tool-status id="conversion-status" live="polite">変換結果を表示しています</tool-status>
-              <button id="copy-result" class="copy-result" type="button"><i data-lucide="copy"></i>結果をコピー</button>
             </div>
+            <div id="conversion-results" class="conversion-results" aria-live="polite"></div>
           </section>
-          <p class="converter-note">数値を入力するか、単位を選択すると自動で変換されます。</p>
+          <p class="converter-note">変換元の単位を変更すると、すべての結果が自動で更新されます。</p>
         </div>
 
         <footer class="tool-details">
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
-            <p>長さ・重さ・面積・体積・速度・温度・時間・データ容量の8カテゴリに対応した単位変換ツールです。</p>
+            <p>長さ・重さ・面積・体積・速度・温度・時間・データ容量の8カテゴリに対応した一括単位変換ツールです。</p>
             <p>変換処理はブラウザ内で行われます。入力した数値がサーバーへ送信されることはありません。</p>
           </section>
           <section>
