@@ -15,7 +15,10 @@ class ToolSelect extends HTMLElement {
           background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer;
           transition: border-color .15s ease, background-color .15s ease;
         }
-        .trigger:hover { border-color: var(--accent-border-strong, var(--accent)); }
+        .trigger:hover {
+          border-color: var(--accent-strong, var(--accent));
+          background: var(--surface-hover);
+        }
         .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .trigger:disabled { opacity: .5; cursor: not-allowed; }
         .value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -34,8 +37,15 @@ class ToolSelect extends HTMLElement {
           display: block; width: 100%; padding: .55rem .65rem; border: 0; border-radius: calc(var(--radius-md, 8px) - 2px);
           background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
         }
-        .option:hover, .option[aria-selected="true"] { background: var(--surface-muted); }
-        .option[aria-selected="true"] { color: var(--accent); font-weight: 650; }
+        .option:hover { background: var(--surface-hover); }
+        .option[aria-selected="true"] {
+          background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+          color: var(--accent-strong, var(--accent));
+          font-weight: 650;
+        }
+        .option[aria-selected="true"]:hover {
+          background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+        }
         .option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
         .empty { padding: .65rem; color: var(--text-tertiary); font-size: .85rem; }
         select { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
