@@ -113,9 +113,21 @@ export function init() {
       copy.setAttribute("aria-label", result.line + "行目の結果をコピー");
       copy.title = "この行をコピー";
       copy.innerHTML = '<i data-lucide="copy" aria-hidden="true"></i>';
+      let feedbackTimer;
       copy.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(result.value);
+          copy.innerHTML = '<i data-lucide="check" aria-hidden="true"></i>';
+          copy.setAttribute("aria-label", result.line + "行目をコピーしました");
+          copy.title = "コピーしました";
+          if (createIcons && lucideIcons) createIcons({ icons: lucideIcons, root: copy });
+          clearTimeout(feedbackTimer);
+          feedbackTimer = setTimeout(() => {
+            copy.innerHTML = '<i data-lucide="copy" aria-hidden="true"></i>';
+            copy.setAttribute("aria-label", result.line + "行目の結果をコピー");
+            copy.title = "この行をコピー";
+            if (createIcons && lucideIcons) createIcons({ icons: lucideIcons, root: copy });
+          }, 1800);
           status.textContent = result.line + "行目をコピーしました。";
           status.dataset.state = "success";
         } catch {
