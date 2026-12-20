@@ -31,8 +31,13 @@ async function mount(context) {
   let reviewIndex = 0;
   let reviewButtonRect = null;
   const furiganaToggle = root.querySelector("#furigana-toggle");
+  const keyboardToggle = root.querySelector("#keyboard-toggle");
   furiganaToggle?.addEventListener("change", () => {
     showFurigana = furiganaToggle.checked;
+    draw();
+  }, { signal });
+  keyboardToggle?.addEventListener("change", () => {
+    keyboardCanvas.hidden = !keyboardToggle.checked;
     draw();
   }, { signal });
 
