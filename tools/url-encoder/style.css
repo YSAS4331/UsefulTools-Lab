@@ -19,16 +19,6 @@
   font-weight:650;
 }
 
-#tool.url-encoder .url-mode-select {
-  min-width:12rem;
-}
-
-#tool.url-encoder .url-mode-select .trigger {
-  min-height:2.35rem;
-  padding:.45rem .7rem;
-  font-size:.85rem;
-}
-
 #tool.url-encoder .url-toolbar select {
   min-height:2.35rem;
   min-width:12rem;
