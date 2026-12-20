@@ -20,7 +20,7 @@ const getEditorLanguage = name => {
   const extension = String(name).split(".").pop().toLowerCase();
   return ({
     html: "html", htm: "html",
-    js: "javascript", mjs: "javascript",
+    js: "javascript", mjs: "javascript", njs: "javascript",
     css: "css",
     json: "json", snippets: "json"
   })[extension] || "plain";
@@ -1092,7 +1092,7 @@ const init = async (context = {}) => {
               __webPlaygroundFetch: true,
               runId: playgroundRunId,
               id,
-              path: requestUrl,
+              path: raw,
               url: requestUrl,
               method,
               requestHeaders,
