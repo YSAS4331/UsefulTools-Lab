@@ -1222,14 +1222,14 @@ const init = async (context = {}) => {
         [...files.keys()].some(path => path.startsWith(name + "/")) ||
         (!overwrite && files.has(name))) return false;
     const extension = name.split(".").pop().toLowerCase();
-    const isText = /^(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(extension) ||
+    const isText = /^(?:html?|css|m?js|njs|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(extension) ||
       /^(?:text\/|application\/(?:json|xml|javascript)|image\/svg\+xml)/i.test(mime);
     const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
     if (directory) await ensureVfsDirectory(directory);
     if (isText) {
       const content = new TextDecoder().decode(bytes);
       files.set(name, { lang: extension === "html" || extension === "htm" ? "html"
-        : extension === "js" || extension === "mjs" ? "javascript"
+        : extension === "js" || extension === "mjs" || extension === "njs" ? "javascript"
         : extension === "css" ? "css" : extension === "json" ? "json" : "plain", content });
       await writeVfsFile(name, content);
     } else {
@@ -1448,7 +1448,7 @@ const init = async (context = {}) => {
             return;
           }
           const extension = path.split(".").pop().toLowerCase();
-          const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
+          const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" || extension === "njs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
           files.set(path, { lang, content: "" });
           dirty = true;
           writeVfsFile(path, "").then(() => {
@@ -1560,7 +1560,7 @@ const init = async (context = {}) => {
       }
       if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) { setStatus("使用できないファイルパスです", true); return; }
       const extension = name.split(".").pop().toLowerCase();
-      const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
+      const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" || extension === "njs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
       dirty = true;
       writeVfsFile(name, "").then(() => {
