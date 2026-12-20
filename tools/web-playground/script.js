@@ -1102,7 +1102,7 @@ const init = async (context = {}) => {
         };
         const NativeXHR = window.XMLHttpRequest;
         window.XMLHttpRequest = class PlaygroundXHR extends EventTarget {
-          constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; }
+          constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; this._headers=new Headers(); }
           open(method,url,async=true) {
             this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
             if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url) && !/^vfs:\\/\\//i.test(this._url)) {
@@ -1110,13 +1110,13 @@ const init = async (context = {}) => {
               for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
             }
           }
-          setRequestHeader(name,value) { this._native?.setRequestHeader(name,value); }
+          setRequestHeader(name,value) { if(this._native)this._native.setRequestHeader(name,value); else this._headers.append(name,value); }
           getResponseHeader(name) { return this._native?.getResponseHeader(name)||null; }
           getAllResponseHeaders() { return this._native?.getAllResponseHeaders()||""; }
           send(body=null) {
             if (this._native) { this._native.send(body); return; }
             if (this._method!=="GET" && this._method!=="HEAD") { this.status=405; this.readyState=4; this.dispatchEvent(new Event("readystatechange")); this.dispatchEvent(new Event("error")); this.dispatchEvent(new Event("loadend")); return; }
-            window.fetch(this._url,{method:this._method}).then(async response=>{
+            window.fetch(this._url,{method:this._method,headers:this._headers,body:this._method==="GET"||this._method==="HEAD"?undefined:body}).then(async response=>{
               if(this._aborted)return; this.status=response.status; this.responseURL=this._url; this.readyState=2; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
               const buffer=await response.arrayBuffer(); if(this._aborted)return; this.readyState=3; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
               if(this.responseType==="arraybuffer")this.response=buffer;
