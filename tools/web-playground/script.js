@@ -1061,9 +1061,11 @@ const init = async (context = {}) => {
             return;
           }
           if (typeof data.backendSource === "string") {
+            console.info("[fetch bridge] backend source received", { id: data.id, status: data.status });
             pending.resolve(await runBackendRequest(data));
             return;
           }
+          console.info("[fetch bridge] response received", { id: data.id, status: data.status });
           pending.resolve(new Response(data.body ?? null, {
             status: data.status,
             headers: data.headers
@@ -1081,6 +1083,7 @@ const init = async (context = {}) => {
             ? new Request(input, init)
             : new Request(requestUrl, init);
           const method = String(request?.method || init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+          console.info("[fetch bridge] request", { raw, method, isNamedRoot });
           const requestBody = request && method !== "GET" && method !== "HEAD"
             ? await request.arrayBuffer()
             : null;
@@ -1088,6 +1091,7 @@ const init = async (context = {}) => {
           const id = ++nextVfsFetchId;
           return new Promise((resolve, reject) => {
             pendingVfsFetches.set(id, { resolve, reject });
+            console.info("[fetch bridge] postMessage", { id, runId: playgroundRunId, raw, method });
             parent.postMessage({
               __webPlaygroundFetch: true,
               runId: playgroundRunId,
@@ -2077,6 +2081,7 @@ const init = async (context = {}) => {
     const data = event.data;
     if (event.source !== frame.contentWindow) return;
     if (data?.__webPlaygroundFetch && data.runId === runId) {
+      log("info", ["[backend bridge] request received", { id: data.id, path: data.path, method: data.method }]);
       let status = 200;
       let body = null;
       let mime = "application/octet-stream";
@@ -2085,6 +2090,7 @@ const init = async (context = {}) => {
       try {
         const requestUrl = new URL(data.path, "https://playground.local/");
         const backendRoute = backendRouter?.match(requestUrl.pathname);
+        log("info", ["[backend bridge] route match", { pathname: requestUrl.pathname, matched: Boolean(backendRoute), file: backendRoute?.file }]);
         if (backendRoute) {
           await fsWriteQueue;
           const backendFile = files.get(backendRoute.file);
@@ -2125,6 +2131,7 @@ const init = async (context = {}) => {
         status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
       }
       if (data.runId !== runId) return;
+      log("info", ["[backend bridge] response", { id: data.id, status, hasBackendSource: typeof backendSource === "string" }]);
       frame.contentWindow.postMessage({
         __webPlaygroundFetch: true,
         runId: data.runId,
