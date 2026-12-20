@@ -193,6 +193,55 @@
         "fahrenheit",
         "bytes"
       ]
+    },
+    "calculator": {
+      "id": "c7e0d4a1-1a2b-4c3d-8e9f-001122334455",
+      "genres": [
+        "utility"
+      ],
+      "title": "電卓",
+      "description": "四則演算や括弧を使った計算ができます。",
+      "url": "/tools/calculator/",
+      "icon": "calculator",
+      "keywords": [
+        "calculator",
+        "電卓",
+        "計算",
+        "四則演算"
+      ]
+    },
+    "stopwatch": {
+      "id": "d8e1c5b2-2b3c-4d5e-9f01-112233445566",
+      "genres": [
+        "utility"
+      ],
+      "title": "ストップウォッチ",
+      "description": "時間計測・一時停止・ラップ記録ができます。",
+      "url": "/tools/stopwatch/",
+      "icon": "timer",
+      "keywords": [
+        "stopwatch",
+        "ストップウォッチ",
+        "時間計測",
+        "ラップ"
+      ]
+    },
+    "url-encoder": {
+      "id": "e9f2d6c3-3c4d-5e6f-a012-223344556677",
+      "genres": [
+        "converter"
+      ],
+      "title": "URLエンコード・デコード",
+      "description": "URLや文字列をパーセントエンコード・デコードできます。",
+      "url": "/tools/url-encoder/",
+      "icon": "link",
+      "keywords": [
+        "URL encode",
+        "URL decode",
+        "URLエンコード",
+        "URLデコード",
+        "パーセントエンコード"
+      ]
     }
   },
   "genres": {
@@ -219,6 +268,10 @@
     "learning": {
       "label": "学習",
       "icon": "book-open"
+    },
+    "utility": {
+      "label": "ユーティリティ",
+      "icon": "wrench"
     }
   }
 }
