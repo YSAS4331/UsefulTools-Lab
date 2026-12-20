@@ -58,6 +58,7 @@ export function init() {
   const storage = window.spaRouter?.commonStorage;
   const createIcons = storage?.get("createIcons");
   const lucideIcons = storage?.get("lucideIcons");
+  const toast = storage?.get("uiToast");
 
   const input = $("#url-input");
   const output = $("#url-output");
@@ -132,9 +133,11 @@ export function init() {
           }, COPY_FEEDBACK_DURATION);
           status.textContent = result.line + "行目をコピーしました。";
           status.dataset.state = "success";
+          toast?.show("コピーしました", { type: "success" });
         } catch {
           status.textContent = "コピーできませんでした。";
           status.dataset.state = "error";
+          toast?.show("コピーできませんでした", { type: "error" });
         }
       });
 
@@ -168,9 +171,11 @@ export function init() {
     if (errorCount) {
       status.textContent = successCount + "件成功、" + errorCount + "件失敗しました。";
       status.dataset.state = "error";
+      toast?.show(successCount + "件成功、" + errorCount + "件失敗しました", { type: "warning" });
     } else {
       status.textContent = successCount + "件を" + (direction === "encode" ? "エンコード" : "デコード") + "しました。";
       status.dataset.state = "success";
+      toast?.show(status.textContent, { type: "success" });
     }
   };
 
