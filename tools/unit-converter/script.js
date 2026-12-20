@@ -1,5 +1,5 @@
 (() => {
-  const root = document.querySelector("#tool.unit-converter");
+  const root = document.querySelector("#tool");
   if (!root || root.dataset.initialized) return;
   root.dataset.initialized = "true";
 
