@@ -3,9 +3,9 @@
 <head>
   <title>URLエンコード・デコード - UsefulTools</title>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="URLや文字列を複数行まとめてエンコード・デコードできます。">
-  <link rel="icon" href="/assets/favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="manifest" href="/assets/manifest.json">
   <link rel="stylesheet" href="/assets/styles/loading.css">
   <link rel="stylesheet" href="/assets/styles/variable.css?v=20261215-1">
@@ -18,48 +18,82 @@
   <page-script src="./script.js"></page-script>
 </head>
 <body>
-  <div id="app-loading" role="status" aria-label="読み込み中"><span class="loading-spinner"></span>読み込み中…</div>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
   <app-header></app-header>
   <div id="app">
     <app-sidebar></app-sidebar>
     <main>
-      <script type="application/json" id="tool-settings">{"pc-recommended":false,"components":["tool-status","tool-toolbar"]}</script>
+      <script type="application/json" id="tool-settings">
+{
+  "pc-recommended": false,
+  "components": ["tool-status", "tool-toolbar"]
+}
+      </script>
       <article class="tool-container">
         <header class="tool-header">
-          <h1><i class="tool-icon" data-lucide="link"></i><span class="tool-name">URLエンコード・デコード</span></h1>
+          <h1>
+            <i class="tool-icon" data-lucide="link"></i>
+            <span class="tool-name">URLエンコード・デコード</span>
+          </h1>
           <p class="tool-lead">URLや文字列を複数行まとめて変換できます。</p>
           <div class="tool-buttons">
             <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
             <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
           </div>
         </header>
+
         <div id="tool" class="url-encoder">
-          <div class="url-field">
-            <label for="url-input">変換する内容 <span class="url-hint">1行につき1件として処理します</span></label>
+          <section class="url-input-section" aria-labelledby="url-input-heading">
+            <div class="url-section-heading">
+              <label id="url-input-heading" for="url-input">変換する内容</label>
+              <span>1行につき1件として処理します</span>
+            </div>
             <textarea id="url-input" spellcheck="false" placeholder="https://example.com/?q=こんにちは&#10;https://example.com/search?q=Hello World"></textarea>
-          </div>
-          <div class="url-options">
-            <label for="url-mode">変換する範囲</label>
+          </section>
+
+          <section class="url-options" aria-labelledby="url-mode-heading">
+            <label id="url-mode-heading" for="url-mode">変換する範囲</label>
             <select id="url-mode">
               <option value="component">文字列全体</option>
               <option value="query">URLのクエリパラメータ値のみ</option>
             </select>
-            <p class="url-hint" id="url-mode-help">文字列全体を encodeURIComponent / decodeURIComponent で変換します。</p>
+            <p id="url-mode-help">各行全体をURLエンコード・デコードします。</p>
+          </section>
+
+          <div class="url-actions" aria-label="変換操作">
+            <button id="url-encode" class="tool-button-primary" type="button">エンコード</button>
+            <button id="url-decode" class="url-action-secondary" type="button">デコード</button>
+            <button id="url-clear" class="url-action-text" type="button">クリア</button>
           </div>
-          <div class="url-actions">
-            <button id="url-encode" type="button" class="primary">エンコード</button>
-            <button id="url-decode" type="button">デコード</button>
-            <button id="url-clear" type="button" class="subtle">クリア</button>
-          </div>
-          <div class="url-field">
-            <div class="url-output-heading">
-              <label for="url-output">変換結果</label>
-              <button id="url-copy" type="button" class="copy-button" disabled><i data-lucide="copy"></i>結果をコピー</button>
+
+          <section class="url-output-section" aria-labelledby="url-output-heading">
+            <div class="url-section-heading">
+              <label id="url-output-heading" for="url-output">変換結果</label>
+              <button id="url-copy" class="url-copy-button" type="button" disabled>
+                <i data-lucide="copy" aria-hidden="true"></i>
+                結果をコピー
+              </button>
             </div>
             <textarea id="url-output" spellcheck="false" readonly placeholder="ここに変換結果が表示されます"></textarea>
-          </div>
+          </section>
+
           <p id="url-status" role="status" aria-live="polite"></p>
         </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>使い方</h2>
+            <p>入力欄にURLや文字列を入力し、エンコードまたはデコードを選択してください。複数行を入力した場合は、空行を除いて1行ずつまとめて変換します。</p>
+            <p>「文字列全体」は入力した行全体を変換します。「URLのクエリパラメータ値のみ」はURLの構造やパラメータ名を維持し、<code>?</code> 以降の値だけを変換します。</p>
+          </section>
+          <section>
+            <h2><i data-lucide="shield-check"></i>プライバシー</h2>
+            <p>変換処理はブラウザ内で行われます。入力したURLや文字列がサーバーへ送信されることはありません。</p>
+          </section>
+        </footer>
       </article>
     </main>
   </div>
