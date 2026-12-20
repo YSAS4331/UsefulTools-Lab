@@ -63,12 +63,11 @@
 
             <section class="url-pane">
               <div class="url-pane-heading">
-                <label for="url-output">変換結果</label>
-                <button id="url-copy" class="url-copy-button" type="button" disabled>
-                  <i data-lucide="copy" aria-hidden="true"></i>コピー
-                </button>
+                <span class="url-output-label">変換結果</span>
               </div>
-              <textarea id="url-output" spellcheck="false" readonly placeholder="変換結果がここに表示されます"></textarea>
+              <ul id="url-output" class="url-result-list" aria-live="polite" aria-relevant="additions text">
+                <li class="url-result-empty">変換結果がここに表示されます</li>
+              </ul>
             </section>
           </div>
 
