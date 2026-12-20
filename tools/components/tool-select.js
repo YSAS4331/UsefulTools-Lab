@@ -58,6 +58,19 @@ class ToolSelect extends HTMLElement {
 
     select.tabIndex = -1;
     select.setAttribute("aria-hidden", "true");
+    // Keep the native control in the light DOM for form/event compatibility,
+    // but visually hide it. Shadow-DOM styles cannot style slotted nodes.
+    for (const [property, value] of Object.entries({
+      position: "absolute",
+      width: "1px",
+      height: "1px",
+      padding: "0",
+      margin: "-1px",
+      overflow: "hidden",
+      clip: "rect(0, 0, 0, 0)",
+      whiteSpace: "nowrap",
+      border: "0"
+    })) select.style.setProperty(property.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`), value, "important");
 
     this.render();
     this.trigger.addEventListener("click", () => this.toggle());
