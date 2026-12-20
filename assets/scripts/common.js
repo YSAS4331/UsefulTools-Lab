@@ -282,6 +282,21 @@ const setupCommonStorage = () => {
   cs.set("Modals", modals);
   cs.set("APIs", APIs);
 
+  let toastHost;
+  const uiToast = Object.freeze({
+    show(message, options = {}) {
+      if (!toastHost?.isConnected) {
+        toastHost = document.createElement("ui-toast");
+        (document.fullscreenElement || document.body).append(toastHost);
+      }
+      return toastHost.show(message, options);
+    },
+    clear() {
+      toastHost?.clear();
+    }
+  });
+  cs.set("uiToast", uiToast);
+
   const toolsPromise = fetch("/assets/tools.json")
     .then((response) => {
       if (!response.ok) {
