@@ -1174,26 +1174,38 @@ const init = async (context = {}) => {
         };
         const handleParentMessage = async event => {
           const data = event.data;
-          if (data?.sessionId !== playgroundSessionId || data?.runId !== playgroundRunId) return;
-          if (data?.__webPlaygroundCssAnalysisResult) {
+          if (!data || typeof data !== "object" || Array.isArray(data) ||
+              data.sessionId !== playgroundSessionId || data.runId !== playgroundRunId) return;
+
+          if (data.__webPlaygroundCssAnalysisResult === true) {
+            if (!Number.isSafeInteger(data.id) || data.id < 1) return;
             const pending = pendingCssAnalyses.get(data.id);
             if (!pending) return;
             pendingCssAnalyses.delete(data.id);
-            if (data.error) pending.reject(new Error(data.error));
-            else pending.resolve(data.urls || []);
+            if (typeof data.error === "string") pending.reject(new Error(data.error.slice(0, 4096)));
+            else if (Array.isArray(data.urls) && data.urls.length <= 5000) pending.resolve(data.urls);
+            else pending.reject(new TypeError("Invalid CSS analysis response."));
             return;
           }
-          if (!data?.__webPlaygroundFetch) return;
+
+          if (data.__webPlaygroundFetch !== true ||
+              !Number.isSafeInteger(data.id) || data.id < 1) return;
           const pending = pendingVfsFetches.get(data.id);
           if (!pending) return;
           pendingVfsFetches.delete(data.id);
-          if (data.error) {
-            pending.reject(new TypeError(data.error));
+          if (typeof data.error === "string") {
+            pending.reject(new TypeError(data.error.slice(0, 4096)));
             return;
           }
           if (typeof data.backendSource === "string") {
             console.info("[fetch bridge] backend source received", { id: data.id, status: data.status });
             pending.resolve(await runBackendRequest(data));
+            return;
+          }
+          if (!Number.isInteger(data.status) || data.status < 200 || data.status > 599 ||
+              (data.body !== null && data.body !== undefined && !(data.body instanceof ArrayBuffer)) ||
+              !data.headers || typeof data.headers !== "object" || Array.isArray(data.headers)) {
+            pending.reject(new TypeError("Invalid fetch bridge response."));
             return;
           }
           console.info("[fetch bridge] response received", { id: data.id, status: data.status });
