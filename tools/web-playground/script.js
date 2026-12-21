@@ -1091,6 +1091,20 @@ const init = async (context = {}) => {
       const bridge = String.raw`<script>
         (() => {
         const bootstrapScript = document.currentScript;
+        const nativeCrypto = window.crypto;
+        const nativeSubtle = nativeCrypto.subtle;
+        const playgroundCryptoApi = Object.freeze({
+          subtle: Object.freeze({
+            generateKey: nativeSubtle.generateKey.bind(nativeSubtle),
+            exportKey: nativeSubtle.exportKey.bind(nativeSubtle),
+            importKey: nativeSubtle.importKey.bind(nativeSubtle),
+            deriveBits: nativeSubtle.deriveBits.bind(nativeSubtle),
+            deriveKey: nativeSubtle.deriveKey.bind(nativeSubtle),
+            encrypt: nativeSubtle.encrypt.bind(nativeSubtle),
+            decrypt: nativeSubtle.decrypt.bind(nativeSubtle)
+          }),
+          getRandomValues: nativeCrypto.getRandomValues.bind(nativeCrypto)
+        });
         const nativeAddEventListener = window.addEventListener.bind(window);
         const nativeRemoveEventListener = window.removeEventListener.bind(window);
         let playgroundPort = null;
@@ -1231,6 +1245,7 @@ const init = async (context = {}) => {
           playgroundPort = port;
           playgroundSecure = (${createSecureMessageChannel.toString()})(port, {
             sessionId: playgroundSessionId, runId: playgroundRunId, role: "child",
+            cryptoApi: playgroundCryptoApi,
             onMessage: handleParentMessage,
             onError: error => console.error("[client secure channel]", error)
           });
