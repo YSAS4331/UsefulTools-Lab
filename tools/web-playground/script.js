@@ -1104,7 +1104,9 @@ const init = async (context = {}) => {
 
         const nativeFetch = window.fetch.bind(window);
         const pendingVfsFetches = new Map();
+        const pendingCssAnalyses = new Map();
         let nextVfsFetchId = 0;
+        let nextCssAnalysisId = 0;
         const runBackendRequest = async data => {
           try {
             console.info("[backend trace] source received", {
@@ -1162,7 +1164,16 @@ const init = async (context = {}) => {
         };
         addEventListener("message", async event => {
           const data = event.data;
-          if (event.source !== parent || !data?.__webPlaygroundFetch || data.runId !== playgroundRunId) return;
+          if (event.source !== parent || data?.runId !== playgroundRunId) return;
+          if (data?.__webPlaygroundCssAnalysisResult) {
+            const pending = pendingCssAnalyses.get(data.id);
+            if (!pending) return;
+            pendingCssAnalyses.delete(data.id);
+            if (data.error) pending.reject(new Error(data.error));
+            else pending.resolve(data.urls || []);
+            return;
+          }
+          if (!data?.__webPlaygroundFetch) return;
           const pending = pendingVfsFetches.get(data.id);
           if (!pending) return;
           pendingVfsFetches.delete(data.id);
@@ -1254,44 +1265,24 @@ const init = async (context = {}) => {
           playgroundPageObjectUrls.add(objectUrl);
           return objectUrl;
         };
-        const cssParserModules = Promise.all([
-          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@" + ${JSON.stringify(window.USEFULTOOLS_EDITOR2_VERSION)} + "/codes/lexers/css.js"),
-          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@" + ${JSON.stringify(window.USEFULTOOLS_EDITOR2_VERSION)} + "/codes/parsers/css.js")
-        ]).then(([lexer, parser]) => ({
-          CSSLexer: lexer.CSSLexer,
-          CSSParser: parser.CSSParser
-        }));
+        const requestPlaygroundCssAnalysis = css => {
+          const id = ++nextCssAnalysisId;
+          return new Promise((resolve, reject) => {
+            pendingCssAnalyses.set(id, { resolve, reject });
+            parent.postMessage({
+              __webPlaygroundCssAnalysis: true,
+              runId: playgroundRunId,
+              id,
+              css
+            }, "*");
+          });
+        };
         const rewritePlaygroundCss = async (css, basePath) => {
-          const { CSSLexer, CSSParser } = await cssParserModules;
-          const ast = CSSParser.parse(CSSLexer.tokenize(css), css);
+          const urls = await requestPlaygroundCssAnalysis(css);
           const replacements = [];
-          const visit = node => {
-            if (!node || typeof node !== "object") return;
-            if (Array.isArray(node)) {
-              for (const child of node) visit(child);
-              return;
-            }
-            if (node.type === "Function" && node.name.toLowerCase() === "url") {
-              const children = [...(node.children || [])];
-              while (children.length && ["Whitespace", "Comment"].includes(children[0].type)) children.shift();
-              while (children.length && ["Whitespace", "Comment"].includes(children.at(-1).type)) children.pop();
-              const first = children[0];
-              const last = children.at(-1);
-              if (first && last) {
-                const raw = children.length === 1 && first.type === "String"
-                  ? first.value
-                  : css.slice(first.start, last.end).trim();
-                replacements.push({ start: node.start, end: node.end, raw });
-              }
-            }
-            for (const [key, value] of Object.entries(node)) {
-              if (key === "parent" || key === "scope" || key === "analysis") continue;
-              if (value && typeof value === "object") visit(value);
-            }
-          };
-          visit(ast);
-          for (const item of replacements) {
-            item.value = await createPlaygroundAssetUrl(item.raw, basePath);
+          for (const item of urls) {
+            const value = await createPlaygroundAssetUrl(item.raw, basePath);
+            if (value !== item.raw) replacements.push({ ...item, value });
           }
           let output = css;
           for (const item of replacements.sort((a, b) => b.start - a.start)) {
@@ -2460,6 +2451,54 @@ const init = async (context = {}) => {
       }
     }
     if (event.source !== frame.contentWindow) return;
+    if (data?.__webPlaygroundCssAnalysis && data.runId === runId) {
+      try {
+        const ast = (await analyzeSource(String(data.css ?? ""), "css")).ast;
+        const urls = [];
+        const visited = new Set();
+        const visit = node => {
+          if (!node || typeof node !== "object" || visited.has(node)) return;
+          visited.add(node);
+          if (Array.isArray(node)) {
+            for (const child of node) visit(child);
+            return;
+          }
+          if (node.type === "Function" && String(node.name).toLowerCase() === "url" && node.closed) {
+            const children = [...(node.children || [])];
+            while (children.length && ["Whitespace", "Comment"].includes(children[0].type)) children.shift();
+            while (children.length && ["Whitespace", "Comment"].includes(children.at(-1).type)) children.pop();
+            const first = children[0];
+            const last = children.at(-1);
+            if (first && last) {
+              const raw = children.length === 1 && first.type === "String"
+                ? first.value
+                : String(data.css).slice(first.start, last.end).trim();
+              urls.push({ start: node.start, end: node.end, raw });
+            }
+          }
+          for (const [key, value] of Object.entries(node)) {
+            if (["parent", "scope", "analysis"].includes(key)) continue;
+            if (value && typeof value === "object") visit(value);
+          }
+        };
+        visit(ast);
+        if (data.runId !== runId) return;
+        frame.contentWindow.postMessage({
+          __webPlaygroundCssAnalysisResult: true,
+          runId: data.runId,
+          id: data.id,
+          urls
+        }, "*");
+      } catch (error) {
+        frame.contentWindow.postMessage({
+          __webPlaygroundCssAnalysisResult: true,
+          runId: data.runId,
+          id: data.id,
+          error: error?.message || String(error)
+        }, "*");
+      }
+      return;
+    }
     if (data?.__webPlaygroundFetch && data.runId === runId) {
       log("info", ["[backend bridge] request received", { id: data.id, path: data.path, method: data.method }]);
       let status = 200;
