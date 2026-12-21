@@ -48,7 +48,7 @@ export const createBackendRouter = config => {
   const pages = new Map();
   for (const [pagePath, target] of Object.entries(pageConfig)) {
     const normalizedPagePath = validateTarget(pagePath);
-    if (!/\\.html?$/i.test(normalizedPagePath)) {
+    if (!/\.html?$/i.test(normalizedPagePath)) {
       throw new TypeError(`SSR page keys must be HTML file paths: ${pagePath}`);
     }
     pages.set(normalizedPagePath, validateTarget(target));
