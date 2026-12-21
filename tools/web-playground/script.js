@@ -868,7 +868,7 @@ const init = async (context = {}) => {
         const pageResponse = await pageModule.onRequest({
           request: new Request("https://playground.local/", { method: "GET" }),
           env: Object.freeze({ ...backendRouter.env }),
-          params: Object.freeze({})
+          params: Object.freeze({ ...pageHandler.params })
         });
         if (!(pageResponse instanceof Response)) {
           throw new TypeError("SSR page onRequest(context) must return a Response.");
@@ -2458,8 +2458,8 @@ const init = async (context = {}) => {
       let backendParams = null;
       try {
         const requestUrl = new URL(data.path, "https://playground.local/");
-        const pageRoute = backendRouter?.matchPage(requestUrl.pathname);
-        const backendRoute = pageRoute ? null : backendRouter?.match(requestUrl.pathname);
+        const backendRoute = backendRouter?.match(requestUrl.pathname);
+        const pageRoute = backendRoute ? null : backendRouter?.matchPage(requestUrl.pathname);
         const matchedRoute = pageRoute || backendRoute;
         log("info", ["[backend bridge] route match", {
           pathname: requestUrl.pathname,
