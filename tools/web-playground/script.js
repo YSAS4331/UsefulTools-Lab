@@ -1430,7 +1430,7 @@ const init = async (context = {}) => {
         const submitPlaygroundForm = (form, submitter) => {
           if (!(form instanceof HTMLFormElement) || !form.isConnected) return;
           if (submitter && submitter.form !== form) return;
-          if (!form.reportValidity()) return;
+          if (!form.noValidate && !submitter?.formNoValidate && !form.reportValidity()) return;
 
           let submitEvent;
           try {
@@ -1451,7 +1451,7 @@ const init = async (context = {}) => {
             return;
           }
 
-          const method = String(submitter?.getAttribute("formmethod") || form.method || "GET").toUpperCase();
+          const method = String(submitter?.hasAttribute("formmethod") ? submitter.formMethod : (form.method || "GET")).toUpperCase();
           if (method === "DIALOG") {
             const dialog = form.closest("dialog");
             if (dialog?.open) {
@@ -1468,7 +1468,7 @@ const init = async (context = {}) => {
             return;
           }
 
-          const encoding = String(submitter?.getAttribute("formenctype") || form.enctype || "application/x-www-form-urlencoded").toLowerCase();
+          const encoding = String(submitter?.hasAttribute("formenctype") ? submitter.formEnctype : (form.enctype || "application/x-www-form-urlencoded")).toLowerCase();
           const formData = submitter ? new FormData(form, submitter) : new FormData(form);
           const headers = {};
           let body;
