@@ -85,8 +85,7 @@ const collectImportNodes = (value, output = [], visited = new Set()) => {
   return output;
 };
 
-const createProjectRuntime = async (filesByRoot, parserTools, entries = [], activeRoot = "") => {
-  const { JavaScriptLexer, JavaScriptParser } = parserTools;
+const createProjectRuntime = async (filesByRoot, analyzeSource, entries = [], activeRoot = "") => {
   const moduleContents = new Map();
   const parseErrors = [];
   const pending = [...entries];
@@ -102,8 +101,7 @@ const createProjectRuntime = async (filesByRoot, parserTools, entries = [], acti
     const file = filesByRoot.get(root)?.[name];
     if (!file || !/\.(?:m?js)$/i.test(name)) continue;
     const source = file.content ?? "";
-    const tokens = JavaScriptLexer.tokenize(source);
-    const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
+    const parsed = await analyzeSource(source, "javascript", "module");
     if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => `${root ? root + "/" : ""}${name}: ${item.message}`));
     const nodes = collectImportNodes(parsed.ast);
     const replacements = [];
@@ -298,7 +296,16 @@ const init = async (context = {}) => {
   let editor = null;
   const editorInstances = new Map();
   let editorCleanup = null;
-  let parserTools = null;
+  let analysisEditor = null;
+  const analyzeSource = async (source, lang, type = "") => {
+    if (!analysisEditor?.isConnected) throw new Error("Editor2 analysis editor is not initialized.");
+    analysisEditor.lang = lang;
+    analysisEditor.type = type;
+    analysisEditor.value = source;
+    const result = await analysisEditor.analyze();
+    if (!result?.ast) throw new Error(`Editor2 could not analyze ${lang} source.`);
+    return result;
+  };
   let runId = 0;
   let backendRouter = null;
   let previewBlobUrls = [];
@@ -906,8 +913,7 @@ const init = async (context = {}) => {
         } catch { return null; }
       };
       const rewriteCssUrls = async (css, from, fromRoot = activeRoot) => {
-        const { CSSLexer, CSSParser } = parserTools;
-        const parse = source => CSSParser.parse(CSSLexer.tokenize(source), source).ast;
+        const parse = async source => (await analyzeSource(source, "css")).ast;
         const getUrlValue = node => {
           const children = (node.children || []).filter(child =>
             child.type !== "Whitespace" && child.type !== "Comment"
@@ -929,7 +935,7 @@ const init = async (context = {}) => {
           });
         };
 
-        const ast = parse(css);
+        const ast = await parse(css);
         for (const declaration of collectAstNodes(ast, node => node.type === "Declaration")) {
           for (const fn of collectAstNodes(declaration.value, node =>
             node.type === "Function" && node.name.toLowerCase() === "url" && node.closed
@@ -945,7 +951,7 @@ const init = async (context = {}) => {
           if (preludeOffset < 0) continue;
           const prefix = "x{--playground-import:";
           const wrapped = prefix + atRule.prelude + ";}";
-          const wrappedAst = parse(wrapped);
+          const wrappedAst = await parse(wrapped);
           const declaration = collectAstNodes(wrappedAst, node => node.type === "Declaration")[0];
           const importNode = declaration?.value?.children?.find(node =>
             node.type === "String" ||
@@ -1006,7 +1012,7 @@ const init = async (context = {}) => {
           value: `<style>\n${safeCss}\n</style>`
         });
       }
-      const runtime = await createProjectRuntime(filesByRoot, parserTools, moduleEntries, activeRoot);
+      const runtime = await createProjectRuntime(filesByRoot, analyzeSource, moduleEntries, activeRoot);
       if (runtime.parseErrors.length) {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
@@ -1531,9 +1537,12 @@ const init = async (context = {}) => {
   };
 
   try {
-    const [, modules] = await Promise.all([loadEditor2(), loadEditor2Modules()]);
+    await loadEditor2();
     if (!root.isConnected) return;
-    parserTools = modules;
+    analysisEditor = document.createElement("com-editor");
+    analysisEditor.setAttribute("aria-label", "Web Playground source analyzer");
+    analysisEditor.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+    document.body.append(analysisEditor);
     await switchFile(activeFile);
   } catch (error) {
     host.textContent = "Editor2の読み込みに失敗しました: " + error.message;
