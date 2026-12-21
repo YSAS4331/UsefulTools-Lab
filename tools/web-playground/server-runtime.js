@@ -164,8 +164,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
           headers, body: body instanceof ArrayBuffer ? body.slice(0) : body,
           env, params
         };
-        await secure.ready;
-      secure.send(payload).catch(reject);
+        secure.ready.then(() => secure.send(payload)).catch(reject);
       });
     },
     dispose() {
