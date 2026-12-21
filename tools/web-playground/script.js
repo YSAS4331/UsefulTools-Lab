@@ -1003,6 +1003,8 @@ const init = async (context = {}) => {
       const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
       const bridge = `<script>
         const playgroundRunId = ${id};
+        const playgroundBridgeBuild = "backend-diagnostics-2026-12-21";
+        console.info("[fetch bridge] build", playgroundBridgeBuild);
         const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
           catch { return String(value); }
@@ -1019,8 +1021,14 @@ const init = async (context = {}) => {
         let nextVfsFetchId = 0;
         const runBackendRequest = async data => {
           try {
+            console.info("[backend trace] source received", {
+              length: typeof data.backendSource === "string" ? data.backendSource.length : null,
+              source: data.backendSource
+            });
             const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(data.backendSource);
+            console.info("[backend trace] importing module", { urlLength: moduleUrl.length });
             const backendModule = await import(moduleUrl);
+            console.info("[backend trace] module imported", { exports: Object.keys(backendModule) });
             if (typeof backendModule.onRequest !== "function") {
               throw new TypeError("Backend module must export an onRequest(context) function.");
             }
@@ -1030,16 +1038,32 @@ const init = async (context = {}) => {
               headers: data.requestHeaders || [],
               body: method === "GET" || method === "HEAD" ? undefined : (data.requestBody ?? undefined)
             });
+            console.info("[backend trace] invoking handler", {
+              method,
+              url: data.url,
+              bodyBytes: data.requestBody?.byteLength ?? null,
+              headers: data.requestHeaders || []
+            });
             const response = await backendModule.onRequest({
               request,
               env: Object.freeze(data.env || {}),
               params: Object.freeze(data.params || {})
+            });
+            console.info("[backend trace] handler completed", {
+              status: response?.status,
+              headers: response?.headers ? [...response.headers] : []
             });
             if (!(response instanceof Response)) {
               throw new TypeError("onRequest(context) must return a Response.");
             }
             return response;
           } catch (error) {
+            console.error("[backend trace] execution failed", {
+              name: error?.name,
+              message: error?.message,
+              stack: error?.stack,
+              source: data.backendSource
+            });
             send("error", ["[backend]", error?.stack || error?.message || error]);
             return new Response(JSON.stringify({
               error: "Backend execution failed",
@@ -1074,8 +1098,16 @@ const init = async (context = {}) => {
         window.fetch = async (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
           const isNamedRoot = /^vfs:\/\//i.test(raw);
+          const requestedMethod = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+          console.info("[fetch bridge] dispatch", {
+            raw,
+            requestedMethod,
+            isNamedRoot,
+            isNamedRootType: typeof isNamedRoot
+          });
           if (!isNamedRoot && (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//"))) return nativeFetch(input, init);
           if (isNamedRoot && init?.method && !["GET", "HEAD"].includes(String(init.method).toUpperCase())) {
+            console.warn("[fetch bridge] named-root method blocked", { raw, requestedMethod, isNamedRoot });
             return new Response(null, { status: 405 });
           }
           const requestUrl = isNamedRoot ? raw : new URL(raw, "https://playground.local/").href;
@@ -2079,6 +2111,16 @@ const init = async (context = {}) => {
   }, { signal });
   window.addEventListener("message", async event => {
     const data = event.data;
+    if (data?.__webPlaygroundFetch) {
+      if (event.source !== frame.contentWindow) {
+        log("warn", ["[backend bridge] ignored request: source mismatch", { id: data.id, path: data.path, method: data.method }]);
+        return;
+      }
+      if (data.runId !== runId) {
+        log("warn", ["[backend bridge] ignored request: stale runId", { id: data.id, receivedRunId: data.runId, activeRunId: runId }]);
+        return;
+      }
+    }
     if (event.source !== frame.contentWindow) return;
     if (data?.__webPlaygroundFetch && data.runId === runId) {
       log("info", ["[backend bridge] request received", { id: data.id, path: data.path, method: data.method }]);
@@ -2090,15 +2132,32 @@ const init = async (context = {}) => {
       try {
         const requestUrl = new URL(data.path, "https://playground.local/");
         const backendRoute = backendRouter?.match(requestUrl.pathname);
-        log("info", ["[backend bridge] route match", { pathname: requestUrl.pathname, matched: Boolean(backendRoute), file: backendRoute?.file }]);
+        log("info", ["[backend bridge] route match", {
+          pathname: requestUrl.pathname,
+          method: data.method,
+          basePath: backendRouter?.basePath ?? null,
+          matched: Boolean(backendRoute),
+          file: backendRoute?.file
+        }]);
         if (backendRoute) {
           await fsWriteQueue;
           const backendFile = files.get(backendRoute.file);
+          log("info", ["[backend bridge] backend file lookup", {
+            file: backendRoute.file,
+            exists: Boolean(backendFile),
+            binary: Boolean(backendFile?.binary),
+            metadataLength: typeof backendFile?.content === "string" ? backendFile.content.length : null
+          }]);
           if (!backendFile || backendFile.binary) {
             status = 404;
           } else {
             backendSource = await readVfsFile(backendRoute.file);
             backendParams = backendRoute.params;
+            log("info", ["[backend bridge] backend source loaded", {
+              file: backendRoute.file,
+              length: backendSource.length,
+              source: backendSource
+            }]);
           }
         } else {
           const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
@@ -2129,9 +2188,23 @@ const init = async (context = {}) => {
         }
       } catch (error) {
         status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
+        log("error", ["[backend bridge] request processing failed", {
+          id: data.id,
+          path: data.path,
+          method: data.method,
+          message: error?.message || String(error),
+          stack: error?.stack
+        }]);
       }
       if (data.runId !== runId) return;
-      log("info", ["[backend bridge] response", { id: data.id, status, hasBackendSource: typeof backendSource === "string" }]);
+      log("info", ["[backend bridge] response", {
+        id: data.id,
+        path: data.path,
+        method: data.method,
+        status,
+        hasBackendSource: typeof backendSource === "string",
+        backendSourceLength: typeof backendSource === "string" ? backendSource.length : null
+      }]);
       frame.contentWindow.postMessage({
         __webPlaygroundFetch: true,
         runId: data.runId,
