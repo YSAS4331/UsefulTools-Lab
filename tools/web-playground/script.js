@@ -1194,8 +1194,8 @@ const init = async (context = {}) => {
           return objectUrl;
         };
         const cssParserModules = Promise.all([
-          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.11.23/codes/lexers/css.js"),
-          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.11.23/codes/parsers/css.js")
+          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@" + ${JSON.stringify(window.USEFULTOOLS_EDITOR2_VERSION)} + "/codes/lexers/css.js"),
+          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@" + ${JSON.stringify(window.USEFULTOOLS_EDITOR2_VERSION)} + "/codes/parsers/css.js")
         ]).then(([lexer, parser]) => ({
           CSSLexer: lexer.CSSLexer,
           CSSParser: parser.CSSParser
