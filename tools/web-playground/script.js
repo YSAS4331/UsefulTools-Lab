@@ -833,9 +833,21 @@ const init = async (context = {}) => {
       const projectFiles = await readProjectSnapshot();
       backendRouter = null;
       const backendConfigFile = projectFiles["playground-config.json"];
+      log("info", ["[backend config] project snapshot", {
+        activeRoot,
+        hasConfig: Boolean(backendConfigFile),
+        configCandidates: Object.keys(projectFiles).filter(name => name.endsWith("playground-config.json"))
+      }]);
       if (backendConfigFile) {
         try {
-          backendRouter = createBackendRouter(JSON.parse(backendConfigFile.content));
+          const parsedBackendConfig = JSON.parse(backendConfigFile.content);
+          backendRouter = createBackendRouter(parsedBackendConfig);
+          log("info", ["[backend config] router state", {
+            enabled: Boolean(backendRouter),
+            configuredEnabled: parsedBackendConfig?.backend?.enabled === true,
+            basePath: backendRouter?.basePath ?? null,
+            routeKeys: Object.keys(parsedBackendConfig?.backend?.routes || {})
+          }]);
           if (backendRouter) log("info", ["疑似バックエンドランタイムを有効化しました。", backendRouter.basePath]);
         } catch (error) {
           log("error", ["playground-config.json:", error.message]);
@@ -1097,7 +1109,7 @@ const init = async (context = {}) => {
         });
         window.fetch = async (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
-          const isNamedRoot = /^vfs:\/\//i.test(raw);
+          const isNamedRoot = raw.toLowerCase().startsWith("vfs://");
           const requestedMethod = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
           console.info("[fetch bridge] dispatch", {
             raw,
