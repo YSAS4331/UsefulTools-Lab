@@ -1,10 +1,10 @@
 export const createSecureMessageChannel = (port, {
-  sessionId, runId = 0, role, onMessage, onError = console.error
+  sessionId, runId = 0, role, onMessage, onError = console.error, cryptoApi = crypto
 } = {}) => {
   if (!port || !["parent", "child"].includes(role) || typeof sessionId !== "string") {
     throw new TypeError("Invalid secure channel options.");
   }
-  const subtle = crypto.subtle;
+  const subtle = cryptoApi.subtle;
   const subtleGenerateKey = subtle.generateKey.bind(subtle);
   const subtleExportKey = subtle.exportKey.bind(subtle);
   const subtleImportKey = subtle.importKey.bind(subtle);
@@ -17,7 +17,7 @@ export const createSecureMessageChannel = (port, {
   const inboundDirection = role === "parent" ? "child-to-parent" : "parent-to-child";
   let txKey, rxKey, localKeyPair, peerReady = false, disposed = false;
   let txSequence = 0, rxSequence = 0;
-  const txNoncePrefix = crypto.getRandomValues(new Uint8Array(4));
+  const txNoncePrefix = cryptoApi.getRandomValues(new Uint8Array(4));
   let sendQueue = Promise.resolve();
   let receiveQueue = Promise.resolve();
   let readyResolve, readyReject;
