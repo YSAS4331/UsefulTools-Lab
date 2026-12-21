@@ -853,7 +853,32 @@ const init = async (context = {}) => {
         }
         filesByRoot.set(rootName, snapshot);
       }
-      const html = projectFiles["index.html"]?.content ?? "";
+      let html = projectFiles["index.html"]?.content ?? "";
+      const pageHandler = backendRouter?.matchPage("index.html");
+      if (pageHandler) {
+        const pageFile = projectFiles[pageHandler.file];
+        if (!pageFile || pageFile.binary) {
+          throw new Error(`SSR page handler not found: ${pageHandler.file}`);
+        }
+        const pageModuleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(pageFile.content ?? "");
+        const pageModule = await import(pageModuleUrl);
+        if (typeof pageModule.onRequest !== "function") {
+          throw new TypeError("SSR page module must export an onRequest(context) function.");
+        }
+        const pageResponse = await pageModule.onRequest({
+          request: new Request("https://playground.local/", { method: "GET" }),
+          env: Object.freeze({ ...backendRouter.env }),
+          params: Object.freeze({})
+        });
+        if (!(pageResponse instanceof Response)) {
+          throw new TypeError("SSR page onRequest(context) must return a Response.");
+        }
+        const pageContentType = (pageResponse.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
+        if (pageContentType !== "text/html") {
+          throw new TypeError(`SSR page handler must return text/html; received ${pageContentType || "no Content-Type"}.`);
+        }
+        html = await pageResponse.text();
+      }
       const scriptEntries = readScriptEntries(html);
       const styleEntries = readStyleEntries(html);
       const moduleEntries = [];
