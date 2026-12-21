@@ -1427,23 +1427,26 @@ const init = async (context = {}) => {
             console.error("[SSR] Navigation failed.", error);
           });
         }, true);
-        const submitPlaygroundForm = (form, submitter) => {
+        const submitPlaygroundForm = (form, submitter, options = {}) => {
+          const { validate = true, dispatch = true } = options;
           if (!(form instanceof HTMLFormElement) || !form.isConnected) return;
           if (submitter && submitter.form !== form) return;
-          if (!form.noValidate && !submitter?.formNoValidate && !form.reportValidity()) return;
+          if (validate && !form.noValidate && !submitter?.formNoValidate && !form.reportValidity()) return;
 
-          let submitEvent;
-          try {
-            submitEvent = new SubmitEvent("submit", {
-              bubbles: true,
-              cancelable: true,
-              submitter: submitter || null
-            });
-          } catch {
-            submitEvent = new Event("submit", { bubbles: true, cancelable: true });
-            Object.defineProperty(submitEvent, "submitter", { value: submitter || null });
+          if (dispatch) {
+            let submitEvent;
+            try {
+              submitEvent = new SubmitEvent("submit", {
+                bubbles: true,
+                cancelable: true,
+                submitter: submitter || null
+              });
+            } catch {
+              submitEvent = new Event("submit", { bubbles: true, cancelable: true });
+              Object.defineProperty(submitEvent, "submitter", { value: submitter || null });
+            }
+            if (!form.dispatchEvent(submitEvent)) return;
           }
-          if (!form.dispatchEvent(submitEvent)) return;
 
           const target = submitter?.getAttribute("formtarget") ?? form.getAttribute("target") ?? "";
           if (target && target.toLowerCase() !== "_self") {
@@ -1497,6 +1500,31 @@ const init = async (context = {}) => {
             console.error("[SSR] Form submission failed.", error);
           });
         };
+
+        // Route programmatic form submission through the same sandbox-safe path.
+        const nativeFormSubmit = HTMLFormElement.prototype.submit;
+        const nativeFormRequestSubmit = HTMLFormElement.prototype.requestSubmit;
+
+        HTMLFormElement.prototype.submit = function() {
+          submitPlaygroundForm(this, null, { validate: false, dispatch: false });
+        };
+
+        if (typeof nativeFormRequestSubmit === "function") {
+          HTMLFormElement.prototype.requestSubmit = function(submitter) {
+            if (submitter !== undefined) {
+              const isSubmitButton =
+                (submitter instanceof HTMLButtonElement && submitter.type === "submit") ||
+                (submitter instanceof HTMLInputElement && ["submit", "image"].includes(submitter.type));
+              if (!isSubmitButton) {
+                throw new TypeError("The specified element is not a submit button.");
+              }
+              if (submitter.form !== this) {
+                throw new DOMException("The submit button is not owned by this form.", "NotFoundError");
+              }
+            }
+            submitPlaygroundForm(this, submitter || null);
+          };
+        }
 
         nativeAddEventListener("click", event => {
           if (event.defaultPrevented || (event.button != null && event.button !== 0)) return;
