@@ -1095,6 +1095,9 @@ const init = async (context = {}) => {
             headers: data.headers
           }));
         });
+        const playgroundPageOrigin = "https://playground.local";
+        let playgroundCurrentPath = "/";
+        const playgroundPageObjectUrls = new Set();
         window.fetch = async (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
           const isNamedRoot = raw.toLowerCase().startsWith("vfs://");
@@ -1105,12 +1108,12 @@ const init = async (context = {}) => {
             isNamedRoot,
             isNamedRootType: typeof isNamedRoot
           });
-          if (!isNamedRoot && (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//"))) return nativeFetch(input, init);
+          const requestUrl = isNamedRoot ? raw : new URL(raw, playgroundPageOrigin + playgroundCurrentPath).href;
+          if (!isNamedRoot && new URL(requestUrl).origin !== playgroundPageOrigin) return nativeFetch(input, init);
           if (isNamedRoot && init?.method && !["GET", "HEAD"].includes(String(init.method).toUpperCase())) {
             console.warn("[fetch bridge] named-root method blocked", { raw, requestedMethod, isNamedRoot });
             return new Response(null, { status: 405 });
           }
-          const requestUrl = isNamedRoot ? raw : new URL(raw, "https://playground.local/").href;
           const request = isNamedRoot ? null : input instanceof Request
             ? new Request(input, init)
             : new Request(requestUrl, init);
@@ -1120,6 +1123,9 @@ const init = async (context = {}) => {
             ? await request.arrayBuffer()
             : null;
           const requestHeaders = request ? [...request.headers] : [];
+          const requestPath = isNamedRoot
+            ? raw
+            : new URL(requestUrl).pathname + new URL(requestUrl).search;
           const id = ++nextVfsFetchId;
           return new Promise((resolve, reject) => {
             pendingVfsFetches.set(id, { resolve, reject });
@@ -1128,7 +1134,7 @@ const init = async (context = {}) => {
               __webPlaygroundFetch: true,
               runId: playgroundRunId,
               id,
-              path: raw,
+              path: requestPath,
               url: requestUrl,
               method,
               requestHeaders,
@@ -1136,6 +1142,215 @@ const init = async (context = {}) => {
             }, "*");
           });
         };
+        const resolvePlaygroundUrl = (value, basePath = playgroundCurrentPath) => {
+          try {
+            const base = new URL(basePath || "/", playgroundPageOrigin + "/");
+            const url = new URL(value, base);
+            return url.origin === playgroundPageOrigin ? url : null;
+          } catch {
+            return null;
+          }
+        };
+        const createPlaygroundAssetUrl = async (raw, basePath, rewriteStylesheet = false) => {
+          const url = resolvePlaygroundUrl(raw, basePath);
+          if (!url) return raw;
+          const response = await window.fetch(url.pathname + url.search);
+          if (!response.ok) return raw;
+          const contentType = response.headers.get("content-type") || "application/octet-stream";
+          let blob;
+          if (rewriteStylesheet || /^text\/css(?:;|$)/i.test(contentType)) {
+            const css = await response.text();
+            blob = new Blob([await rewritePlaygroundCss(css, url.pathname)], { type: contentType });
+          } else {
+            blob = await response.blob();
+          }
+          const objectUrl = URL.createObjectURL(blob);
+          playgroundPageObjectUrls.add(objectUrl);
+          return objectUrl;
+        };
+        const rewritePlaygroundCss = async (css, basePath) => {
+          const pattern = /url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi;
+          const matches = [...css.matchAll(pattern)];
+          let output = "";
+          let offset = 0;
+          for (const match of matches) {
+            const raw = (match[2] ?? match[3] ?? "").trim();
+            const replacement = await createPlaygroundAssetUrl(raw, basePath);
+            output += css.slice(offset, match.index) + 'url("' + replacement.replace(/"/g, "\\\"") + '")';
+            offset = match.index + match[0].length;
+          }
+          return output + css.slice(offset);
+        };
+        const preparePlaygroundHtml = async (parsed, pagePath) => {
+          const resources = parsed.querySelectorAll("img[src],audio[src],video[src],video[poster],source[src],track[src],input[type='image'][src],link[href]");
+          for (const element of resources) {
+            const tag = element.tagName.toLowerCase();
+            let attribute = tag === "video" && element.hasAttribute("poster") ? "poster" : tag === "link" ? "href" : "src";
+            if (tag === "link") {
+              const rels = (element.getAttribute("rel") || "").toLowerCase().split(/\s+/);
+              if (!rels.some(rel => ["stylesheet", "icon", "shortcut", "preload", "modulepreload"].includes(rel))) continue;
+              const stylesheet = rels.includes("stylesheet");
+              const nextUrl = await createPlaygroundAssetUrl(element.getAttribute("href"), pagePath, stylesheet);
+              if (nextUrl) element.setAttribute("href", nextUrl);
+              continue;
+            }
+            const nextUrl = await createPlaygroundAssetUrl(element.getAttribute(attribute), pagePath);
+            if (nextUrl) element.setAttribute(attribute, nextUrl);
+          }
+          for (const element of parsed.querySelectorAll("[style]")) {
+            element.setAttribute("style", await rewritePlaygroundCss(element.getAttribute("style"), pagePath));
+          }
+          for (const element of parsed.querySelectorAll("style")) {
+            element.textContent = await rewritePlaygroundCss(element.textContent, pagePath);
+          }
+        };
+        const executePlaygroundScripts = async (scripts, pagePath) => {
+          for (const descriptor of scripts) {
+            const script = document.createElement("script");
+            for (const [name, value] of descriptor.attributes) {
+              if (name.toLowerCase() === "src") {
+                const localUrl = resolvePlaygroundUrl(value, pagePath);
+                script.src = localUrl
+                  ? await createPlaygroundAssetUrl(value, pagePath)
+                  : value;
+              } else {
+                script.setAttribute(name, value);
+              }
+            }
+            if (!script.hasAttribute("async")) script.async = false;
+            if (descriptor.source) script.textContent = descriptor.source;
+            const shouldWait = script.hasAttribute("src") || script.type === "module";
+            const loaded = shouldWait
+              ? new Promise((resolve, reject) => {
+                  script.addEventListener("load", resolve, { once: true });
+                  script.addEventListener("error", () => reject(new Error("SSR script failed to load: " + (script.src || "inline module"))), { once: true });
+                })
+              : null;
+            (descriptor.parent === "head" ? document.head : document.body).append(script);
+            if (loaded) await loaded;
+          }
+        };
+        const renderPlaygroundHtml = async (html, nextPath) => {
+          const pageUrl = resolvePlaygroundUrl(nextPath, "/");
+          if (!pageUrl) throw new TypeError("Invalid SSR page URL.");
+          const pagePath = pageUrl.pathname + pageUrl.search;
+          playgroundCurrentPath = pagePath;
+          const parsed = new DOMParser().parseFromString(html, "text/html");
+          const scripts = [...parsed.querySelectorAll("script")].map(script => ({
+            parent: script.parentElement === parsed.head ? "head" : "body",
+            attributes: [...script.attributes].map(attribute => [attribute.name, attribute.value]),
+            source: script.textContent
+          }));
+          parsed.querySelectorAll("script").forEach(script => script.remove());
+          await preparePlaygroundHtml(parsed, pagePath);
+          for (const attribute of [...document.documentElement.attributes]) {
+            document.documentElement.removeAttribute(attribute.name);
+          }
+          for (const attribute of [...parsed.documentElement.attributes]) {
+            document.documentElement.setAttribute(attribute.name, attribute.value);
+          }
+          document.head.replaceChildren(...[...parsed.head.childNodes].map(node => document.importNode(node, true)));
+          document.body.replaceChildren(...[...parsed.body.childNodes].map(node => document.importNode(node, true)));
+          const runtimeStyle = document.createElement("style");
+          runtimeStyle.dataset.playgroundRuntime = "true";
+          runtimeStyle.textContent = "html,body{background-color:#fff;color:#000;}";
+          document.head.append(runtimeStyle);
+          await executePlaygroundScripts(scripts, pagePath);
+          for (const objectUrl of playgroundPageObjectUrls) URL.revokeObjectURL(objectUrl);
+          playgroundPageObjectUrls.clear();
+          document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
+          send("log", ["[SSR] rendered", { path: pagePath, title: document.title }]);
+        };
+        const navigatePlayground = async (raw, init = {}, addHistory = true, redirects = 0) => {
+          const url = resolvePlaygroundUrl(raw);
+          if (!url) return false;
+          if (redirects > 10) throw new Error("Too many SSR redirects.");
+          const path = url.pathname + url.search;
+          const response = await window.fetch(path, init);
+          if (response.status >= 300 && response.status < 400) {
+            const location = response.headers.get("location");
+            if (location) {
+              const redirected = resolvePlaygroundUrl(location, path);
+              if (redirected) {
+                const redirectInit = [307, 308].includes(response.status)
+                  ? init
+                  : { method: "GET" };
+                return navigatePlayground(redirected.pathname + redirected.search, redirectInit, addHistory, redirects + 1);
+              }
+            }
+          }
+          const contentType = (response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
+          if (contentType !== "text/html") {
+            send("warn", ["[SSR] Navigation response is not HTML; page was not replaced.", {
+              path,
+              status: response.status,
+              contentType
+            }]);
+            return false;
+          }
+          await renderPlaygroundHtml(await response.text(), path);
+          if (addHistory) {
+            try {
+              window.history.pushState({ __playgroundSsr: true, path }, "", window.location.href);
+            } catch (error) {
+              console.warn("[SSR] History state could not be updated.", error);
+            }
+          }
+          return true;
+        };
+        window.playgroundNavigate = path => navigatePlayground(path);
+        window.addEventListener("click", event => {
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+          const anchor = target?.closest("a[href]");
+          if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
+          const href = anchor.getAttribute("href");
+          if (!href || href.startsWith("#")) return;
+          const url = resolvePlaygroundUrl(href);
+          if (!url) return;
+          event.preventDefault();
+          navigatePlayground(url.pathname + url.search + url.hash).catch(error => {
+            console.error("[SSR] Navigation failed.", error);
+          });
+        }, true);
+        window.addEventListener("submit", event => {
+          const form = event.target;
+          if (!(form instanceof HTMLFormElement) || (form.target && form.target !== "_self")) return;
+          const action = resolvePlaygroundUrl(form.getAttribute("action") || playgroundCurrentPath);
+          if (!action) return;
+          event.preventDefault();
+          const method = String(form.method || "GET").toUpperCase();
+          const formData = new FormData(form, event.submitter);
+          const headers = {};
+          let body;
+          if (method === "GET") {
+            const params = new URLSearchParams(action.search);
+            for (const [key, value] of formData.entries()) params.append(key, value instanceof File ? value.name : value);
+            action.search = params.toString();
+          } else if (form.enctype === "multipart/form-data") {
+            body = formData;
+          } else if (form.enctype === "text/plain") {
+            body = [...formData.entries()].map(([key, value]) => key + "=" + (value instanceof File ? value.name : value)).join("\r\n");
+            headers["Content-Type"] = "text/plain;charset=UTF-8";
+          } else {
+            body = new URLSearchParams([...formData.entries()].map(([key, value]) => [key, value instanceof File ? value.name : value])).toString();
+            headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8";
+          }
+          const targetPath = action.pathname + action.search;
+          navigatePlayground(targetPath, { method, headers, body }).catch(error => {
+            console.error("[SSR] Form submission failed.", error);
+          });
+        }, true);
+        window.addEventListener("popstate", event => {
+          if (event.state?.__playgroundSsr && typeof event.state.path === "string") {
+            navigatePlayground(event.state.path, {}, false).catch(error => console.error("[SSR] History navigation failed.", error));
+          }
+        });
+        try {
+          window.history.replaceState({ __playgroundSsr: true, path: playgroundCurrentPath }, "", window.location.href);
+        } catch {
+          // The iframe may run with an opaque origin; in-page navigation still works without history state.
+        }
         const NativeXHR = window.XMLHttpRequest;
         window.XMLHttpRequest = class PlaygroundXHR extends EventTarget {
           constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; this._headers=new Headers(); }
