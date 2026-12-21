@@ -296,6 +296,7 @@ const init = async (context = {}) => {
   let editor = null;
   const editorInstances = new Map();
   let editorCleanup = null;
+  let parserTools = null;
   let analysisEditor = null;
   const analyzeSource = async (source, lang, type = "") => {
     if (!analysisEditor?.isConnected) throw new Error("Editor2 analysis editor is not initialized.");
@@ -1537,8 +1538,9 @@ const init = async (context = {}) => {
   };
 
   try {
-    await loadEditor2();
+    const [, modules] = await Promise.all([loadEditor2(), loadEditor2Modules()]);
     if (!root.isConnected) return;
+    parserTools = modules;
     analysisEditor = document.createElement("com-editor");
     analysisEditor.setAttribute("aria-label", "Web Playground source analyzer");
     analysisEditor.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
@@ -2583,6 +2585,8 @@ const init = async (context = {}) => {
     await editorCleanup?.();
     editorCleanup = null;
     frame.srcdoc = "";
+    analysisEditor?.remove();
+    analysisEditor = null;
     previewBlobUrls.forEach(url => URL.revokeObjectURL(url));
     previewBlobUrls = [];
     if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
