@@ -70,6 +70,7 @@
                 <span><i data-lucide="monitor"></i>プレビュー</span>
                 <button type="button" id="refresh-preview" title="再実行" aria-label="再実行"><i data-lucide="refresh-cw"></i></button>
               </div>
+              <!-- Keep the preview on an opaque origin: allow script execution, but do not grant same-origin or top-navigation privileges. -->
               <iframe id="playground-preview" title="実行結果" sandbox="allow-scripts"></iframe>
               <div class="console-pane">
                 <div class="console-heading"><span><i data-lucide="terminal"></i>Console</span><div class="console-actions"><button type="button" id="toggle-console" title="Consoleを折りたたむ" aria-label="Consoleを折りたたむ" aria-expanded="true" aria-controls="console-output"><i data-lucide="chevron-down"></i></button><button type="button" id="clear-console">クリア</button></div></div>
@@ -83,7 +84,7 @@
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
             <p>複数の<code>HTML</code>・<code>CSS</code>・<code>JavaScript</code>ファイルを一時的に編集し、ブラウザ標準の<code>ES Modules</code>として実行できます。プロジェクトはメモリ上だけに保持され、ページを離れると破棄されます。ローカルファイル間の<code>import</code>はEditor2のJavaScript ASTから検出し、実行用の<code>Import Map</code>を生成します。HTML属性やCSSの<code>url()</code>・<code>@import</code>に含まれる静的なローカルURLは、実行前に<code>Blob URL</code>へ変換されます。JavaScriptの<code>fetch()</code>と<code>XMLHttpRequest</code>では、相対パス・ルート相対パスに加え、<code>vfs://root-name/path</code>形式で別ルートのファイルも取得できます。さらに、<code>playground-config.json</code>でAPIルートとページルートを定義し、<code>page.njs</code>などのハンドラーから<code>Request</code>・<code>env</code>・<code>params</code>を受け取り、<code>Response</code>としてHTMLを返すSSRを実行できます。</p>
-            <p>コードはプレビュー用iframe内で実行されます。実験用のコードを入力し、信頼できないコードを実行する場合は注意してください。</p>
+            <p>コードは独立したオリジンとして扱われるプレビュー用iframe内で実行されます。Playgroundとしての自由度を優先し、JavaScriptの実行機能やブラウザAPIは原則として制限しません。親ページのDOMやストレージには直接アクセスできませんが、実行コードは外部通信を行えます。コードが外部へデータを送信する可能性もあるため、信頼できないコードや内容を理解していないコードは実行しないでください。</p>
           </section>
           <section>
             <h2><i data-lucide="lightbulb"></i>使い方</h2>
