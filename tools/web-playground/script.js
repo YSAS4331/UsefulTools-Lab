@@ -2662,15 +2662,15 @@ const init = async (context = {}) => {
           runId: data.runId,
           id: data.id,
           urls
-        });
+        }).catch(error => log("error", ["[client secure channel]", error?.message || String(error)]));
       } catch (error) {
-        clientChannel?.port1.postMessage({
+        clientSecure?.send({
           __webPlaygroundCssAnalysisResult: true,
           sessionId,
           runId: data.runId,
           id: data.id,
           error: error?.message || String(error)
-        });
+        }).catch(sendError => log("error", ["[client secure channel]", sendError?.message || String(sendError)]));
       }
       return;
     }
@@ -2785,7 +2785,7 @@ const init = async (context = {}) => {
         hasBackendSource: typeof backendSource === "string",
         backendSourceLength: typeof backendSource === "string" ? backendSource.length : null
       }]);
-      clientChannel?.port1.postMessage({
+      clientSecure?.send({
         __webPlaygroundFetch: true,
         sessionId,
         runId: data.runId,
@@ -2793,7 +2793,7 @@ const init = async (context = {}) => {
         status,
         body,
         headers: { "Content-Type": mime }
-      });
+      }).catch(error => log("error", ["[client secure channel]", error?.message || String(error)]));
       return;
     }
     if (data.__webPlayground === true &&
