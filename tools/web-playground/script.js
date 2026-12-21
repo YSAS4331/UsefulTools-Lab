@@ -906,17 +906,71 @@ const init = async (context = {}) => {
         } catch { return null; }
       };
       const rewriteCssUrls = async (css, from, fromRoot = activeRoot) => {
-        let output = css;
-        const matches = [...css.matchAll(/url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi)];
-        for (const match of matches.reverse()) {
-          const raw = (match[2] ?? match[3] ?? "").trim();
+        const { CSSLexer, CSSParser } = parserTools;
+        const parse = source => CSSParser.parse(CSSLexer.tokenize(source), source).ast;
+        const getUrlValue = node => {
+          const children = (node.children || []).filter(child =>
+            child.type !== "Whitespace" && child.type !== "Comment"
+          );
+          if (children.some(child => child.type === "Function" || child.type === "SimpleBlock")) return null;
+          if (children.length === 1 && children[0].type === "String") return children[0].value;
+          return children.map(child => child.raw).join("").trim();
+        };
+        const replacements = [];
+        const addUrlReplacement = async (node, sourceOffset = 0) => {
+          const raw = getUrlValue(node);
+          if (!raw) return;
           const url = await createAssetUrl(raw, from, fromRoot);
-          if (url) output = output.slice(0, match.index) + 'url("' + url + '")' + output.slice(match.index + match[0].length);
+          if (!url) return;
+          replacements.push({
+            start: sourceOffset + node.start,
+            end: sourceOffset + node.end,
+            value: 'url("' + url + '")'
+          });
+        };
+
+        const ast = parse(css);
+        for (const declaration of collectAstNodes(ast, node => node.type === "Declaration")) {
+          for (const fn of collectAstNodes(declaration.value, node =>
+            node.type === "Function" && node.name.toLowerCase() === "url" && node.closed
+          )) {
+            await addUrlReplacement(fn);
+          }
         }
-        const imports = [...output.matchAll(/@import\s+(["'])(.*?)\1/gi)];
-        for (const match of imports.reverse()) {
-          const url = await createAssetUrl(match[2], from, fromRoot);
-          if (url) output = output.slice(0, match.index) + '@import "' + url + '"' + output.slice(match.index + match[0].length);
+
+        for (const atRule of collectAstNodes(ast, node =>
+          node.type === "AtRule" && node.name.toLowerCase() === "import" && node.prelude
+        )) {
+          const preludeOffset = css.indexOf(atRule.prelude, atRule.preludeStart);
+          if (preludeOffset < 0) continue;
+          const prefix = "x{--playground-import:";
+          const wrapped = prefix + atRule.prelude + ";}";
+          const wrappedAst = parse(wrapped);
+          const declaration = collectAstNodes(wrappedAst, node => node.type === "Declaration")[0];
+          const importNode = declaration?.value?.children?.find(node =>
+            node.type === "String" ||
+            (node.type === "Function" && node.name.toLowerCase() === "url" && node.closed)
+          );
+          if (!importNode) continue;
+
+          const raw = importNode.type === "String" ? importNode.value : getUrlValue(importNode);
+          if (!raw) continue;
+          const url = await createAssetUrl(raw, from, fromRoot);
+          if (!url) continue;
+
+          const start = preludeOffset + importNode.start - prefix.length;
+          const end = preludeOffset + importNode.end - prefix.length;
+          replacements.push({
+            start,
+            end,
+            value: importNode.type === "String" ? JSON.stringify(url) : 'url("' + url + '")'
+          });
+        }
+
+        let output = css;
+        replacements.sort((a, b) => b.start - a.start);
+        for (const item of replacements) {
+          output = output.slice(0, item.start) + item.value + output.slice(item.end);
         }
         return output;
       };
