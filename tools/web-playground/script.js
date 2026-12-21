@@ -1026,7 +1026,7 @@ const init = async (context = {}) => {
       const hasModules = moduleEntries.length > 0;
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
       const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
-      const bridge = `<script>
+      const bridge = String.raw`<script>
         const playgroundRunId = ${id};
         const playgroundBridgeBuild = "backend-diagnostics-2026-12-21";
         console.info("[fetch bridge] build", playgroundBridgeBuild);
