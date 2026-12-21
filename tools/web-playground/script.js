@@ -854,7 +854,7 @@ const init = async (context = {}) => {
         filesByRoot.set(rootName, snapshot);
       }
       let html = projectFiles["index.html"]?.content ?? "";
-      const pageHandler = backendRouter?.matchPage("index.html");
+      const pageHandler = backendRouter?.matchPage("/");
       if (pageHandler) {
         const pageFile = projectFiles[pageHandler.file];
         if (!pageFile || pageFile.binary) {
@@ -2458,19 +2458,23 @@ const init = async (context = {}) => {
       let backendParams = null;
       try {
         const requestUrl = new URL(data.path, "https://playground.local/");
-        const backendRoute = backendRouter?.match(requestUrl.pathname);
+        const pageRoute = backendRouter?.matchPage(requestUrl.pathname);
+        const backendRoute = pageRoute ? null : backendRouter?.match(requestUrl.pathname);
+        const matchedRoute = pageRoute || backendRoute;
         log("info", ["[backend bridge] route match", {
           pathname: requestUrl.pathname,
           method: data.method,
+          type: pageRoute ? "page" : backendRoute ? "api" : null,
           basePath: backendRouter?.basePath ?? null,
-          matched: Boolean(backendRoute),
-          file: backendRoute?.file
+          matched: Boolean(matchedRoute),
+          file: matchedRoute?.file,
+          params: matchedRoute?.params ?? {}
         }]);
-        if (backendRoute) {
+        if (matchedRoute) {
           await fsWriteQueue;
-          const backendFile = files.get(backendRoute.file);
+          const backendFile = files.get(matchedRoute.file);
           log("info", ["[backend bridge] backend file lookup", {
-            file: backendRoute.file,
+            file: matchedRoute.file,
             exists: Boolean(backendFile),
             binary: Boolean(backendFile?.binary),
             metadataLength: typeof backendFile?.content === "string" ? backendFile.content.length : null
@@ -2478,10 +2482,12 @@ const init = async (context = {}) => {
           if (!backendFile || backendFile.binary) {
             status = 404;
           } else {
-            backendSource = await readVfsFile(backendRoute.file);
-            backendParams = backendRoute.params;
+            backendSource = await readVfsFile(matchedRoute.file);
+            backendParams = matchedRoute.params;
+            mime = pageRoute ? "text/html; charset=utf-8" : "application/json; charset=utf-8";
             log("info", ["[backend bridge] backend source loaded", {
-              file: backendRoute.file,
+              type: pageRoute ? "page" : "api",
+              file: matchedRoute.file,
               length: backendSource.length,
               source: backendSource
             }]);
