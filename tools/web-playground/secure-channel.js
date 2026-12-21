@@ -1,0 +1,128 @@
+export const createSecureMessageChannel = (port, {
+  sessionId, runId = 0, role, onMessage, onError = console.error
+} = {}) => {
+  if (!port || !["parent", "child"].includes(role) || typeof sessionId !== "string") {
+    throw new TypeError("Invalid secure channel options.");
+  }
+  const protocol = "web-playground-secure-v1";
+  const outboundDirection = role === "parent" ? "parent-to-child" : "child-to-parent";
+  const inboundDirection = role === "parent" ? "child-to-parent" : "parent-to-child";
+  let txKey, rxKey, localKeyPair, peerReady = false, disposed = false;
+  let txSequence = 0, rxSequence = 0;
+  let readyResolve, readyReject;
+  const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
+  const encode = value => {
+    if (value instanceof ArrayBuffer) {
+      let binary = "";
+      for (const byte of new Uint8Array(value)) binary += String.fromCharCode(byte);
+      return { __webPlaygroundBinary: btoa(binary) };
+    }
+    if (ArrayBuffer.isView(value)) return encode(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
+    if (Array.isArray(value)) return value.map(encode);
+    if (value && typeof value === "object") {
+      const result = {};
+      for (const [key, item] of Object.entries(value)) result[key] = encode(item);
+      return result;
+    }
+    return value;
+  };
+  const decode = value => {
+    if (Array.isArray(value)) return value.map(decode);
+    if (value && typeof value === "object") {
+      if (Object.keys(value).length === 1 && typeof value.__webPlaygroundBinary === "string") {
+        const binary = atob(value.__webPlaygroundBinary);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes.buffer;
+      }
+      const result = {};
+      for (const [key, item] of Object.entries(value)) result[key] = decode(item);
+      return result;
+    }
+    return value;
+  };
+  const aadFor = (sequence, direction) => new TextEncoder().encode(JSON.stringify([
+    protocol, sessionId, runId, direction, sequence
+  ]));
+  const send = async payload => {
+    await ready;
+    if (disposed) throw new Error("Secure channel is closed.");
+    const sequence = ++txSequence;
+    const nonce = crypto.getRandomValues(new Uint8Array(12));
+    const plaintext = new TextEncoder().encode(JSON.stringify(encode(payload)));
+    const ciphertext = await crypto.subtle.encrypt({
+      name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
+    }, txKey, plaintext);
+    port.postMessage({
+      __secureChannel: protocol, sessionId, runId, sequence,
+      nonce: nonce.buffer, ciphertext
+    });
+  };
+  const onPortMessage = async event => {
+    const message = event.data;
+    try {
+      if (!message || typeof message !== "object" || message.sessionId !== sessionId) return;
+      if (message.__secureChannel === "hello") {
+        if (peerReady || message.protocol !== protocol || message.runId !== runId ||
+            !message.publicKey || message.publicKey.kty !== "EC" ||
+            message.publicKey.crv !== "P-256" || "d" in message.publicKey) return;
+        const peerKey = await crypto.subtle.importKey(
+          "jwk", message.publicKey, { name: "ECDH", namedCurve: "P-256" }, false, []
+        );
+        const secret = await crypto.subtle.deriveBits(
+          { name: "ECDH", public: peerKey }, localKeyPair.privateKey, 256
+        );
+        const material = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey"]);
+        const salt = new TextEncoder().encode(sessionId);
+        const derive = direction => crypto.subtle.deriveKey({
+          name: "HKDF", hash: "SHA-256", salt,
+          info: new TextEncoder().encode(protocol + "/" + direction)
+        }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+        const p2c = await derive("parent-to-child");
+        const c2p = await derive("child-to-parent");
+        txKey = role === "parent" ? p2c : c2p;
+        rxKey = role === "parent" ? c2p : p2c;
+        peerReady = true;
+        readyResolve();
+        return;
+      }
+      if (message.__secureChannel !== protocol || !peerReady ||
+          message.runId !== runId || !Number.isSafeInteger(message.sequence) ||
+          message.sequence !== rxSequence + 1 ||
+          !(message.nonce instanceof ArrayBuffer) || message.nonce.byteLength !== 12 ||
+          !(message.ciphertext instanceof ArrayBuffer)) return;
+      const sequence = message.sequence;
+      const plaintext = await crypto.subtle.decrypt({
+        name: "AES-GCM", iv: new Uint8Array(message.nonce),
+        additionalData: aadFor(sequence, inboundDirection), tagLength: 128
+      }, rxKey, message.ciphertext);
+      rxSequence = sequence;
+      await onMessage?.({ data: decode(JSON.parse(new TextDecoder().decode(plaintext))) });
+    } catch (error) {
+      onError?.(error);
+    }
+  };
+  const start = async () => {
+    try {
+      localKeyPair = await crypto.subtle.generateKey(
+        { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]
+      );
+      const publicKey = await crypto.subtle.exportKey("jwk", localKeyPair.publicKey);
+      port.postMessage({ __secureChannel: "hello", protocol, sessionId, runId, publicKey });
+    } catch (error) {
+      readyReject(error);
+      onError?.(error);
+    }
+  };
+  port.addEventListener("message", onPortMessage);
+  port.start?.();
+  start();
+  return {
+    ready, send,
+    close() {
+      disposed = true;
+      port.removeEventListener("message", onPortMessage);
+      port.close();
+    }
+  };
+};
