@@ -27,13 +27,13 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
         const module = await import(moduleUrl);
         if (typeof module.default !== "function") throw new TypeError("Server module must default-export handler(request, env, params).");
         const normalizedMethod = String(method || "GET").toUpperCase();
-        const request = new Request(url, {
+        const serverRequest = new Request(url, {
           method: normalizedMethod,
           headers: Array.isArray(headers) ? headers : [],
           body: ["GET", "HEAD"].includes(normalizedMethod) ? undefined : body ?? undefined
         });
         const response = await module.default(
-          request,
+          serverRequest,
           Object.freeze(env && typeof env === "object" ? { ...env } : {}),
           Object.freeze(params && typeof params === "object" ? { ...params } : {})
         );
