@@ -5,7 +5,7 @@ const normalizeBasePath = value => {
   if (typeof value !== "string" || !value.startsWith("/") || /[?#\\\\]/.test(value)) {
     throw new TypeError("backend.basePath must be an absolute URL path.");
   }
-  const normalized = value.replace(/\/+$/, "");
+  const normalized = value.replace(/\\/+$/, "");
   return normalized || "/";
 };
 
@@ -24,11 +24,56 @@ const normalizeRoutePath = value => {
 
 const validateTarget = value => {
   if (typeof value !== "string" || !value.trim() || value.startsWith("/") ||
-      value.includes("\\") || value.split("/").some(part =>
+      value.includes("\\\\") || value.split("/").some(part =>
         !part || part === "." || part === ".." || part.startsWith("."))) {
     throw new TypeError("Route targets must be project-relative file paths.");
   }
   return value;
+};
+
+const normalizePagePath = value => {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new TypeError("SSR page route keys must be non-empty paths.");
+  }
+  if (/^[^/]+\\.html?$/i.test(value)) {
+    return value.toLowerCase() === "index.html" || value.toLowerCase() === "index.htm"
+      ? "/"
+      : normalizeRoutePath("/" + value.replace(/\\.html?$/i, ""));
+  }
+  return normalizeRoutePath(value);
+};
+
+const compileRoute = (pattern, file) => {
+  const segments = pattern === "/" ? [] : pattern.slice(1).split("/");
+  return {
+    pattern,
+    file,
+    segments,
+    specificity: segments.filter(segment => !segment.startsWith(":")).length
+  };
+};
+
+const matchCompiledRoute = (routes, pathname) => {
+  const actual = pathname === "/" ? [] : pathname.replace(/^\\//, "").split("/");
+  for (const route of routes) {
+    if (route.segments.length !== actual.length) continue;
+    const params = Object.create(null);
+    let matched = true;
+    for (let index = 0; index < route.segments.length; index++) {
+      const expected = route.segments[index];
+      let decoded;
+      try { decoded = decodeURIComponent(actual[index]); }
+      catch { matched = false; break; }
+      if (expected.startsWith(":")) {
+        params[expected.slice(1)] = decoded;
+      } else if (expected !== decoded) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return { file: route.file, params };
+  }
+  return null;
 };
 
 export const createBackendRouter = config => {
@@ -43,16 +88,12 @@ export const createBackendRouter = config => {
   }
   const pageConfig = backend.pages ?? {};
   if (!isPlainObject(pageConfig)) {
-    throw new TypeError("backend.pages must be an object mapping HTML files to page handlers.");
+    throw new TypeError("backend.pages must be an object mapping URL paths to page handlers.");
   }
-  const pages = new Map();
-  for (const [pagePath, target] of Object.entries(pageConfig)) {
-    const normalizedPagePath = validateTarget(pagePath);
-    if (!/\.html?$/i.test(normalizedPagePath)) {
-      throw new TypeError(`SSR page keys must be HTML file paths: ${pagePath}`);
-    }
-    pages.set(normalizedPagePath, validateTarget(target));
-  }
+
+  const pages = Object.entries(pageConfig)
+    .map(([path, target]) => compileRoute(normalizePagePath(path), validateTarget(target)))
+    .sort((a, b) => b.specificity - a.specificity || b.segments.length - a.segments.length);
 
   const envConfig = backend.env ?? {};
   if (!isPlainObject(envConfig)) throw new TypeError("backend.env must be an object.");
@@ -67,23 +108,15 @@ export const createBackendRouter = config => {
     env[key] = String(value);
   }
 
-  const routes = Object.entries(routeConfig).map(([pattern, target]) => {
-    const routePath = normalizeRoutePath(pattern);
-    const file = validateTarget(target);
-    const segments = routePath === "/" ? [] : routePath.slice(1).split("/");
-    return {
-      pattern: routePath,
-      file,
-      segments,
-      specificity: segments.filter(segment => !segment.startsWith(":")).length
-    };
-  }).sort((a, b) => b.specificity - a.specificity || b.segments.length - a.segments.length);
+  const routes = Object.entries(routeConfig).map(([pattern, target]) =>
+    compileRoute(normalizeRoutePath(pattern), validateTarget(target))
+  ).sort((a, b) => b.specificity - a.specificity || b.segments.length - a.segments.length);
 
   return {
     basePath,
     env,
-    matchPage(pagePath) {
-      return pages.has(pagePath) ? { file: pages.get(pagePath) } : null;
+    matchPage(pathname) {
+      return matchCompiledRoute(pages, pathname);
     },
     match(pathname) {
       let path = pathname;
@@ -91,26 +124,7 @@ export const createBackendRouter = config => {
         if (path !== basePath && !path.startsWith(basePath + "/")) return null;
         path = path.slice(basePath.length) || "/";
       }
-      const actual = path === "/" ? [] : path.replace(/^\//, "").split("/");
-      for (const route of routes) {
-        if (route.segments.length !== actual.length) continue;
-        const params = Object.create(null);
-        let matched = true;
-        for (let index = 0; index < route.segments.length; index++) {
-          const expected = route.segments[index];
-          let decoded;
-          try { decoded = decodeURIComponent(actual[index]); }
-          catch { matched = false; break; }
-          if (expected.startsWith(":")) {
-            params[expected.slice(1)] = decoded;
-          } else if (expected !== decoded) {
-            matched = false;
-            break;
-          }
-        }
-        if (matched) return { file: route.file, params };
-      }
-      return null;
+      return matchCompiledRoute(routes, path);
     },
     contains(pathname) {
       return basePath === "/" || pathname === basePath || pathname.startsWith(basePath + "/");
