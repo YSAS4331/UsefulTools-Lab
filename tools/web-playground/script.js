@@ -1088,10 +1088,14 @@ const init = async (context = {}) => {
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
       const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
       const bridge = String.raw`<script>
+        (() => {
+        const bootstrapScript = document.currentScript;
+        const nativeAddEventListener = window.addEventListener.bind(window);
+        const nativeParentPostMessage = parent.postMessage.bind(parent);
         const playgroundRunId = ${id};
         const playgroundBridgeBuild = "backend-diagnostics-2026-12-21";
         console.info("[fetch bridge] build", playgroundBridgeBuild);
-        const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
+        const send = (level, args) => nativeParentPostMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
           catch { return String(value); }
         }) }, "*");
@@ -1099,8 +1103,8 @@ const init = async (context = {}) => {
           const original = console[level].bind(console);
           console[level] = (...args) => { original(...args); send(level, args); };
         }
-        addEventListener("error", event => send("error", [event.message]));
-        addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
+        nativeAddEventListener("error", event => send("error", [event.message]));
+        nativeAddEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
 
         const nativeFetch = window.fetch.bind(window);
         const pendingVfsFetches = new Map();
@@ -1162,7 +1166,7 @@ const init = async (context = {}) => {
             });
           }
         };
-        addEventListener("message", async event => {
+        nativeAddEventListener("message", async event => {
           const data = event.data;
           if (event.source !== parent || data?.runId !== playgroundRunId) return;
           if (data?.__webPlaygroundCssAnalysisResult) {
@@ -1227,7 +1231,7 @@ const init = async (context = {}) => {
           return new Promise((resolve, reject) => {
             pendingVfsFetches.set(id, { resolve, reject });
             console.info("[fetch bridge] postMessage", { id, runId: playgroundRunId, raw, method });
-            parent.postMessage({
+            nativeParentPostMessage({
               __webPlaygroundFetch: true,
               runId: playgroundRunId,
               id,
@@ -1269,7 +1273,7 @@ const init = async (context = {}) => {
           const id = ++nextCssAnalysisId;
           return new Promise((resolve, reject) => {
             pendingCssAnalyses.set(id, { resolve, reject });
-            parent.postMessage({
+            nativeParentPostMessage({
               __webPlaygroundCssAnalysis: true,
               runId: playgroundRunId,
               id,
@@ -1332,8 +1336,8 @@ const init = async (context = {}) => {
             const shouldWait = script.hasAttribute("src") || script.type === "module";
             const loaded = shouldWait
               ? new Promise((resolve, reject) => {
-                  script.addEventListener("load", resolve, { once: true });
-                  script.addEventListener("error", () => reject(new Error("SSR script failed to load: " + (script.src || "inline module"))), { once: true });
+                  script.nativeAddEventListener("load", resolve, { once: true });
+                  script.nativeAddEventListener("error", () => reject(new Error("SSR script failed to load: " + (script.src || "inline module"))), { once: true });
                 })
               : null;
             (descriptor.parent === "head" ? document.head : document.body).append(script);
@@ -1409,7 +1413,7 @@ const init = async (context = {}) => {
           return true;
         };
         window.playgroundNavigate = path => navigatePlayground(path);
-        window.addEventListener("click", event => {
+        nativeAddEventListener("click", event => {
           if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const target = event.target instanceof Element ? event.target : event.target?.parentElement;
           const anchor = target?.closest("a[href]");
@@ -1423,7 +1427,7 @@ const init = async (context = {}) => {
             console.error("[SSR] Navigation failed.", error);
           });
         }, true);
-        window.addEventListener("submit", event => {
+        nativeAddEventListener("submit", event => {
           const form = event.target;
           if (!(form instanceof HTMLFormElement) || (form.target && form.target !== "_self")) return;
           const action = resolvePlaygroundUrl(form.getAttribute("action") || playgroundCurrentPath);
@@ -1451,7 +1455,7 @@ const init = async (context = {}) => {
             console.error("[SSR] Form submission failed.", error);
           });
         }, true);
-        window.addEventListener("popstate", event => {
+        nativeAddEventListener("popstate", event => {
           if (event.state?.__playgroundSsr && typeof event.state.path === "string") {
             navigatePlayground(event.state.path, {}, false).catch(error => console.error("[SSR] History navigation failed.", error));
           }
@@ -1468,7 +1472,7 @@ const init = async (context = {}) => {
             this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
             if ((/^[a-z][a-z0-9+.-]*:/i.test(this._url) || this._url.startsWith("//")) && !this._url.toLowerCase().startsWith("vfs://")) {
               this._native=new NativeXHR(); this._native.open(method,url,async);
-              for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
+              for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.nativeAddEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
             }
           }
           setRequestHeader(name,value) { if(this._native)this._native.setRequestHeader(name,value); else this._headers.append(name,value); }
@@ -1488,6 +1492,8 @@ const init = async (context = {}) => {
           }
           abort() { this._aborted=true; const event=new Event("abort"); this.dispatchEvent(event); this.onabort?.(event); }
         };
+        bootstrapScript?.remove();
+        })();
       </script>`;
       const injected = `<style>html,body{background-color:#fff;color:#000;}</style>${bridge}${boot}`;
       const headTag = /<head\b[^>]*>/i;
