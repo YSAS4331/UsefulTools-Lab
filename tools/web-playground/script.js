@@ -1,6 +1,7 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
 import { createBackendRouter } from "./backend-runtime.js";
 import { createIsolatedServerRuntime } from "./server-runtime.js";
+import { createSecureMessageChannel } from "./secure-channel.js";
 import { enableModuleCompletionContext } from "./module-completion.js";
 import { loadToolComponents } from "/tools/components/loader.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
@@ -310,6 +311,7 @@ const init = async (context = {}) => {
   };
   let runId = 0;
   let clientChannel = null;
+  let clientSecure = null;
   const sessionId = crypto.randomUUID();
   let backendRouter = null;
   const serverRuntime = createIsolatedServerRuntime(document, sessionId);
@@ -1092,10 +1094,12 @@ const init = async (context = {}) => {
         const nativeAddEventListener = window.addEventListener.bind(window);
         const nativeRemoveEventListener = window.removeEventListener.bind(window);
         let playgroundPort = null;
+        let playgroundSecure = null;
         const pendingBridgeMessages = [];
         const postToParent = message => {
-          if (!playgroundPort) { pendingBridgeMessages.push(message); return; }
-          playgroundPort.postMessage({ ...message, sessionId: playgroundSessionId });
+          if (!playgroundSecure) { pendingBridgeMessages.push(message); return; }
+          playgroundSecure.send({ ...message, sessionId: playgroundSessionId })
+            .catch(error => console.error("[client secure channel]", error));
         };
         const playgroundRunId = ${id};
         const playgroundSessionId = ${JSON.stringify(sessionId)};
@@ -1225,13 +1229,15 @@ const init = async (context = {}) => {
 
           const port = event.ports[0];
           playgroundPort = port;
-          port.onmessage = handleParentMessage;
-          port.start();
+          playgroundSecure = (${createSecureMessageChannel.toString()})(port, {
+            sessionId: playgroundSessionId, runId: playgroundRunId, role: "child",
+            onMessage: handleParentMessage,
+            onError: error => console.error("[client secure channel]", error)
+          });
           nativeRemoveEventListener("message", handleClientInit);
-
-          for (const message of pendingBridgeMessages.splice(0)) {
-            port.postMessage({ ...message, sessionId: playgroundSessionId });
-          }
+          playgroundSecure.ready.then(() => {
+            for (const message of pendingBridgeMessages.splice(0)) postToParent(message);
+          }).catch(error => console.error("[client secure handshake]", error));
         };
         nativeAddEventListener("message", handleClientInit);
         const playgroundPageOrigin = "https://playground.local";
@@ -1673,15 +1679,19 @@ const init = async (context = {}) => {
       }, { once: true });
       frame.addEventListener("load", () => {
         if (id !== runId) return;
-        clientChannel?.port1.close();
+        clientSecure?.close();
+        clientSecure = null;
         clientChannel?.port2.close();
         const channel = new MessageChannel();
         clientChannel = channel;
-        channel.port1.onmessage = event => {
-          if (clientChannel !== channel) return;
-          handleClientBridgeMessage(event);
-        };
-        channel.port1.start();
+        clientSecure = createSecureMessageChannel(channel.port1, {
+          sessionId, runId: id, role: "parent",
+          onMessage: event => {
+            if (clientChannel !== channel) return;
+            return handleClientBridgeMessage(event);
+          },
+          onError: error => log("error", ["[client secure channel]", error?.message || String(error)])
+        });
         frame.contentWindow.postMessage({
           type: "playground-client:init", sessionId, runId: id
         }, "*", [channel.port2]);
@@ -2646,7 +2656,7 @@ const init = async (context = {}) => {
         };
         visit(ast);
         if (data.runId !== runId) return;
-        clientChannel?.port1.postMessage({
+        clientSecure?.send({
           __webPlaygroundCssAnalysisResult: true,
           sessionId,
           runId: data.runId,
@@ -2808,7 +2818,8 @@ const init = async (context = {}) => {
     await editorCleanup?.();
     editorCleanup = null;
     frame.srcdoc = "";
-    clientChannel?.port1.close();
+    clientSecure?.close();
+    clientSecure = null;
     clientChannel?.port2.close();
     clientChannel = null;
     serverRuntime.dispose();
