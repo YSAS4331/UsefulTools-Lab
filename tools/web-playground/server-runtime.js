@@ -1,11 +1,14 @@
+import { createSecureMessageChannel } from "./secure-channel.js";
+
 const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 (() => {
   let port = null;
+  let secure = null;
   let sessionId = null;
   const pending = new Set();
   const send = message => {
-    if (!port || !sessionId) return;
-    port.postMessage({ ...message, sessionId });
+    if (!secure || !sessionId) return;
+    secure.send({ ...message, sessionId }).catch(error => console.error("[server secure channel]", error));
   };
 
   const handleServerInit = event => {
@@ -20,7 +23,9 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
     sessionId = data.sessionId;
     port = event.ports[0];
     removeEventListener("message", handleServerInit);
-    port.onmessage = async messageEvent => {
+    secure = (${createSecureMessageChannel.toString()})(port, {
+      sessionId, runId: 0, role: "child",
+      onMessage: async messageEvent => {
       const request = messageEvent.data;
       if (request?.type !== "playground-server:execute" ||
           request.sessionId !== sessionId ||
@@ -70,9 +75,9 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
       } finally {
         pending.delete(id);
       }
-    };
-    port.start();
-    send({ type: "playground-server:ready" });
+      }
+    });
+    secure.ready.then(() => send({ type: "playground-server:ready" })).catch(error => console.error("[server secure handshake]", error));
   };
   addEventListener("message", handleServerInit);
 })();
@@ -94,6 +99,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
   let readyReject;
   let disposed = false;
   let channel = null;
+  let secure = null;
   const ready = new Promise((resolve, reject) => {
     readyResolve = resolve;
     readyReject = reject;
@@ -130,8 +136,10 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
   const onFrameLoad = () => {
     if (disposed || channel) return;
     channel = new MessageChannel();
-    channel.port1.onmessage = onPortMessage;
-    channel.port1.start();
+    secure = createSecureMessageChannel(channel.port1, {
+      sessionId, runId: 0, role: "parent", onMessage: onPortMessage,
+      onError: error => console.error("[server secure channel]", error)
+    });
     frame.contentWindow.postMessage({
       type: "playground-server:init",
       sessionId
@@ -156,14 +164,15 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
           headers, body: body instanceof ArrayBuffer ? body.slice(0) : body,
           env, params
         };
-        channel.port1.postMessage(payload);
+        await secure.ready;
+      secure.send(payload).catch(reject);
       });
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       frame.removeEventListener("load", onFrameLoad);
-      channel?.port1.close();
+      secure?.close();
       channel = null;
       for (const task of pending.values()) task.reject(new Error("Server runtime disposed."));
       pending.clear();
