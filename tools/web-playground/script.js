@@ -1093,7 +1093,7 @@ const init = async (context = {}) => {
         const nativeAddEventListener = window.addEventListener.bind(window);
         const nativeParentPostMessage = parent.postMessage.bind(parent);
         const playgroundRunId = ${id};
-        const playgroundBridgeBuild = "backend-diagnostics-2026-12-21";
+        const playgroundBridgeBuild = "backend-form-bridge-2026-12-22";
         console.info("[fetch bridge] build", playgroundBridgeBuild);
         const send = (level, args) => nativeParentPostMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
@@ -1427,34 +1427,117 @@ const init = async (context = {}) => {
             console.error("[SSR] Navigation failed.", error);
           });
         }, true);
-        nativeAddEventListener("submit", event => {
-          const form = event.target;
-          if (!(form instanceof HTMLFormElement) || (form.target && form.target !== "_self")) return;
-          const action = resolvePlaygroundUrl(form.getAttribute("action") || playgroundCurrentPath);
-          if (!action) return;
-          event.preventDefault();
-          const method = String(form.method || "GET").toUpperCase();
-          const formData = new FormData(form, event.submitter);
+        const submitPlaygroundForm = (form, submitter) => {
+          if (!(form instanceof HTMLFormElement) || !form.isConnected) return;
+          if (submitter && submitter.form !== form) return;
+          if (!form.reportValidity()) return;
+
+          let submitEvent;
+          try {
+            submitEvent = new SubmitEvent("submit", {
+              bubbles: true,
+              cancelable: true,
+              submitter: submitter || null
+            });
+          } catch {
+            submitEvent = new Event("submit", { bubbles: true, cancelable: true });
+            Object.defineProperty(submitEvent, "submitter", { value: submitter || null });
+          }
+          if (!form.dispatchEvent(submitEvent)) return;
+
+          const target = submitter?.getAttribute("formtarget") ?? form.getAttribute("target") ?? "";
+          if (target && target.toLowerCase() !== "_self") {
+            console.warn("[SSR] Form targets other browsing contexts are not supported in the sandbox.", { target });
+            return;
+          }
+
+          const method = String(submitter?.getAttribute("formmethod") || form.method || "GET").toUpperCase();
+          if (method === "DIALOG") {
+            const dialog = form.closest("dialog");
+            if (dialog?.open) {
+              dialog.returnValue = submitter?.value || "";
+              dialog.close();
+            }
+            return;
+          }
+
+          const rawAction = submitter?.getAttribute("formaction") ?? form.getAttribute("action") ?? "";
+          const action = resolvePlaygroundUrl(rawAction || playgroundCurrentPath);
+          if (!action) {
+            console.warn("[SSR] Form action is outside the Web Playground.", { action: rawAction });
+            return;
+          }
+
+          const encoding = String(submitter?.getAttribute("formenctype") || form.enctype || "application/x-www-form-urlencoded").toLowerCase();
+          const formData = submitter ? new FormData(form, submitter) : new FormData(form);
           const headers = {};
           let body;
+
           if (method === "GET") {
             const params = new URLSearchParams(action.search);
-            for (const [key, value] of formData.entries()) params.append(key, value instanceof File ? value.name : value);
+            for (const [key, value] of formData.entries()) {
+              params.append(key, value instanceof File ? value.name : value);
+            }
             action.search = params.toString();
-          } else if (form.enctype === "multipart/form-data") {
+          } else if (encoding === "multipart/form-data") {
             body = formData;
-          } else if (form.enctype === "text/plain") {
-            body = [...formData.entries()].map(([key, value]) => key + "=" + (value instanceof File ? value.name : value)).join("\r\n");
+          } else if (encoding === "text/plain") {
+            body = [...formData.entries()]
+              .map(([key, value]) => key + "=" + (value instanceof File ? value.name : value))
+              .join("\r\n");
             headers["Content-Type"] = "text/plain;charset=UTF-8";
           } else {
-            body = new URLSearchParams([...formData.entries()].map(([key, value]) => [key, value instanceof File ? value.name : value])).toString();
+            body = new URLSearchParams([...formData.entries()]
+              .map(([key, value]) => [key, value instanceof File ? value.name : value])).toString();
             headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8";
           }
+
           const targetPath = action.pathname + action.search;
           navigatePlayground(targetPath, { method, headers, body }).catch(error => {
             console.error("[SSR] Form submission failed.", error);
           });
-        }, true);
+        };
+
+        nativeAddEventListener("click", event => {
+          if (event.defaultPrevented || (event.button != null && event.button !== 0)) return;
+          const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+          const submitter = target?.closest("button, input");
+          const isSubmitter =
+            (submitter instanceof HTMLButtonElement && submitter.type === "submit") ||
+            (submitter instanceof HTMLInputElement && ["submit", "image"].includes(submitter.type));
+          if (!isSubmitter || !submitter.form) return;
+
+          // Run at window bubble phase so page-level click handlers can cancel submission first.
+          event.preventDefault();
+          submitPlaygroundForm(submitter.form, submitter);
+        });
+
+        nativeAddEventListener("keydown", event => {
+          if (event.defaultPrevented || event.key !== "Enter" || event.isComposing ||
+              event.altKey || event.ctrlKey || event.metaKey) return;
+          const input = event.target;
+          if (!(input instanceof HTMLInputElement) || !input.form) return;
+          const blockingTypes = new Set([
+            "text", "search", "url", "tel", "email", "password", "date",
+            "month", "week", "time", "datetime-local", "number"
+          ]);
+          if (!blockingTypes.has(input.type)) return;
+
+          const form = input.form;
+          const hasDefaultSubmitter = [...form.elements].some(element =>
+            (element instanceof HTMLButtonElement && element.type === "submit") ||
+            (element instanceof HTMLInputElement && ["submit", "image"].includes(element.type))
+          );
+          if (hasDefaultSubmitter) return;
+
+          const blockingInputs = [...form.elements].filter(element =>
+            element instanceof HTMLInputElement && blockingTypes.has(element.type)
+          );
+          if (blockingInputs.length !== 1) return;
+
+          event.preventDefault();
+          submitPlaygroundForm(form, null);
+        });
         nativeAddEventListener("popstate", event => {
           if (event.state?.__playgroundSsr && typeof event.state.path === "string") {
             navigatePlayground(event.state.path, {}, false).catch(error => console.error("[SSR] History navigation failed.", error));
