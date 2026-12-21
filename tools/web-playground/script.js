@@ -862,16 +862,16 @@ const init = async (context = {}) => {
         }
         const pageModuleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(pageFile.content ?? "");
         const pageModule = await import(pageModuleUrl);
-        if (typeof pageModule.onRequest !== "function") {
-          throw new TypeError("SSR page module must export an onRequest(context) function.");
+        if (typeof pageModule.default !== "function") {
+          throw new TypeError("SSR page module must have a default-exported handler(request, env, params) function.");
         }
-        const pageResponse = await pageModule.onRequest({
-          request: new Request("https://playground.local/", { method: "GET" }),
-          env: Object.freeze({ ...backendRouter.env }),
-          params: Object.freeze({ ...pageHandler.params })
-        });
+        const pageResponse = await pageModule.default(
+          new Request("https://playground.local/", { method: "GET" }),
+          Object.freeze({ ...backendRouter.env }),
+          Object.freeze({ ...pageHandler.params })
+        );
         if (!(pageResponse instanceof Response)) {
-          throw new TypeError("SSR page onRequest(context) must return a Response.");
+          throw new TypeError("SSR page handler(request, env, params) must return a Response.");
         }
         const pageContentType = (pageResponse.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
         if (pageContentType !== "text/html") {
@@ -1108,8 +1108,8 @@ const init = async (context = {}) => {
             console.info("[backend trace] importing module", { urlLength: moduleUrl.length });
             const backendModule = await import(moduleUrl);
             console.info("[backend trace] module imported", { exports: Object.keys(backendModule) });
-            if (typeof backendModule.onRequest !== "function") {
-              throw new TypeError("Backend module must export an onRequest(context) function.");
+            if (typeof backendModule.default !== "function") {
+              throw new TypeError("Backend module must have a default-exported handler(request, env, params) function.");
             }
             const method = String(data.method || "GET").toUpperCase();
             const request = new Request(data.url, {
@@ -1123,17 +1123,17 @@ const init = async (context = {}) => {
               bodyBytes: data.requestBody?.byteLength ?? null,
               headers: data.requestHeaders || []
             });
-            const response = await backendModule.onRequest({
+            const response = await backendModule.default(
               request,
-              env: Object.freeze(data.env || {}),
-              params: Object.freeze(data.params || {})
-            });
+              Object.freeze(data.env || {}),
+              Object.freeze(data.params || {})
+            );
             console.info("[backend trace] handler completed", {
               status: response?.status,
               headers: response?.headers ? [...response.headers] : []
             });
             if (!(response instanceof Response)) {
-              throw new TypeError("onRequest(context) must return a Response.");
+              throw new TypeError("handler(request, env, params) must return a Response.");
             }
             return response;
           } catch (error) {
