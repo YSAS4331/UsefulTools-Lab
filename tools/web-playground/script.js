@@ -1502,7 +1502,6 @@ const init = async (context = {}) => {
         };
 
         // Route programmatic form submission through the same sandbox-safe path.
-        const nativeFormSubmit = HTMLFormElement.prototype.submit;
         const nativeFormRequestSubmit = HTMLFormElement.prototype.requestSubmit;
 
         HTMLFormElement.prototype.submit = function() {
