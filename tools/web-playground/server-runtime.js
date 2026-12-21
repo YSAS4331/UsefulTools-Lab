@@ -79,7 +79,8 @@ export const createIsolatedServerRuntime = (ownerDocument = document) => {
     if (!task) return;
     pending.delete(data.id);
     if (data.error) task.onError?.(data.error);
-    task.resolve(new Response(data.body ?? null, {
+    const noBodyStatus = [204, 205, 304].includes(data.status);
+    task.resolve(new Response(noBodyStatus ? null : data.body ?? null, {
       status: data.status,
       statusText: data.statusText,
       headers: data.headers || []
