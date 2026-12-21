@@ -44,18 +44,21 @@ export const loadEditor2 = async () => {
   await promise;
 };
 
-
 export const loadEditor2Modules = async () => {
   let promise = window[MODULES_KEY];
   if (!promise) {
     promise = Promise.all([
       import(getEditor2Url("lexers/javascript.js")),
       import(getEditor2Url("parsers/javascript.js")),
-      import(getEditor2Url("analyzers/scope-analyzer.js"))
-    ]).then(([lexer, parser, analyzer]) => ({
-      JavaScriptLexer: lexer.JavaScriptLexer,
-      JavaScriptParser: parser.JavaScriptParser,
-      ScopeAnalyzer: analyzer.ScopeAnalyzer
+      import(getEditor2Url("analyzers/scope-analyzer.js")),
+      import(getEditor2Url("lexers/css.js")),
+      import(getEditor2Url("parsers/css.js"))
+    ]).then(([jsLexer, jsParser, analyzer, cssLexer, cssParser]) => ({
+      JavaScriptLexer: jsLexer.JavaScriptLexer,
+      JavaScriptParser: jsParser.JavaScriptParser,
+      ScopeAnalyzer: analyzer.ScopeAnalyzer,
+      CSSLexer: cssLexer.CSSLexer,
+      CSSParser: cssParser.CSSParser
     })).catch(error => {
       delete window[MODULES_KEY];
       throw error;
@@ -85,7 +88,7 @@ export const initEditors = async (editors, options = {}) => {
     const [savedIndent, savedSyntax, savedTheme] = await Promise.all([
       store.get("codingIndent"), store.get("codingShowSyntaxError"), store.get("codingTheme")
     ]);
-    indent = savedIndent?.value === "tab" ? "\t" :
+    indent = savedIndent?.value === "tab" ? "\\t" :
       ["2", "4"].includes(String(savedIndent?.value)) ? Number(savedIndent.value) : 2;
     showSyntaxError = savedSyntax?.value !== false;
     codingTheme = ["auto", "light", "dark", "dracula", "nord"].includes(savedTheme?.value) ? savedTheme.value : "auto";
@@ -103,7 +106,7 @@ export const initEditors = async (editors, options = {}) => {
       editor.editorSettings = {
         ...options.editorSettings,
         showSyntaxError,
-        indent: { tabSize: indent === "\\t" ? 4 : indent, insertSpaces: indent !== "\\t" }
+        indent: { tabSize: indent === "\\\\t" ? 4 : indent, insertSpaces: indent !== "\\\\t" }
       };
     }
   };
