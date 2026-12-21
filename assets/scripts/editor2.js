@@ -106,7 +106,7 @@ export const initEditors = async (editors, options = {}) => {
       editor.editorSettings = {
         ...options.editorSettings,
         showSyntaxError,
-        indent: { tabSize: indent === "\\\\t" ? 4 : indent, insertSpaces: indent !== "\\\\t" }
+        indent: { tabSize: indent === "\\t" ? 4 : indent, insertSpaces: indent !== "\\t" }
       };
     }
   };
