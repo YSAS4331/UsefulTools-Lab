@@ -12,6 +12,8 @@ export const createSecureMessageChannel = (port, {
   let sendQueue = Promise.resolve();
   let receiveQueue = Promise.resolve();
   let readyResolve, readyReject;
+  let localReadyResolve, localReadyReject;
+  const localReady = new Promise((resolve, reject) => { localReadyResolve = resolve; localReadyReject = reject; });
   const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
   const encode = value => {
     if (value instanceof ArrayBuffer) {
@@ -50,12 +52,13 @@ export const createSecureMessageChannel = (port, {
     const task = sendQueue.then(async () => {
       await ready;
       if (disposed) throw new Error("Secure channel is closed.");
-      const sequence = ++txSequence;
+      const sequence = txSequence + 1;
       const nonce = crypto.getRandomValues(new Uint8Array(12));
       const plaintext = new TextEncoder().encode(JSON.stringify(encode(payload)));
       const ciphertext = await crypto.subtle.encrypt({
         name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
       }, txKey, plaintext);
+      txSequence = sequence;
       port.postMessage({
         __secureChannel: protocol, sessionId, runId, sequence,
         nonce: nonce.buffer, ciphertext
@@ -69,6 +72,7 @@ export const createSecureMessageChannel = (port, {
     try {
       if (!message || typeof message !== "object" || message.sessionId !== sessionId) return;
       if (message.__secureChannel === "hello") {
+        await localReady;
         if (peerReady || message.protocol !== protocol || message.runId !== runId ||
             !message.publicKey || message.publicKey.kty !== "EC" ||
             message.publicKey.crv !== "P-256" || "d" in message.publicKey) return;
@@ -116,9 +120,11 @@ export const createSecureMessageChannel = (port, {
       localKeyPair = await crypto.subtle.generateKey(
         { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]
       );
+      localReadyResolve();
       const publicKey = await crypto.subtle.exportKey("jwk", localKeyPair.publicKey);
       port.postMessage({ __secureChannel: "hello", protocol, sessionId, runId, publicKey });
     } catch (error) {
+      localReadyReject(error);
       readyReject(error);
       onError?.(error);
     }
