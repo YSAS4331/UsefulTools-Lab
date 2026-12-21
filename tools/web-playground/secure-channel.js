@@ -9,6 +9,7 @@ export const createSecureMessageChannel = (port, {
   const inboundDirection = role === "parent" ? "child-to-parent" : "parent-to-child";
   let txKey, rxKey, localKeyPair, peerReady = false, disposed = false;
   let txSequence = 0, rxSequence = 0;
+  const txNoncePrefix = crypto.getRandomValues(new Uint8Array(4));
   let sendQueue = Promise.resolve();
   let receiveQueue = Promise.resolve();
   let readyResolve, readyReject;
@@ -53,7 +54,9 @@ export const createSecureMessageChannel = (port, {
       await ready;
       if (disposed) throw new Error("Secure channel is closed.");
       const sequence = txSequence + 1;
-      const nonce = crypto.getRandomValues(new Uint8Array(12));
+      const nonce = new Uint8Array(12);
+      nonce.set(txNoncePrefix, 0);
+      new DataView(nonce.buffer).setBigUint64(4, BigInt(sequence));
       const plaintext = new TextEncoder().encode(JSON.stringify(encode(payload)));
       const ciphertext = await crypto.subtle.encrypt({
         name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
