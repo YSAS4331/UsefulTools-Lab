@@ -108,6 +108,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
     const data = event.data;
     if (!data || data.sessionId !== sessionId) return;
     if (data.type === "playground-server:ready") {
+      console.info("[server secure channel] ready");
       readyResolve();
       return;
     }
