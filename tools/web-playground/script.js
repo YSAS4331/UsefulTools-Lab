@@ -309,8 +309,9 @@ const init = async (context = {}) => {
     return result;
   };
   let runId = 0;
+  const sessionId = crypto.randomUUID();
   let backendRouter = null;
-  const serverRuntime = createIsolatedServerRuntime(document);
+  const serverRuntime = createIsolatedServerRuntime(document, sessionId);
   let previewBlobUrls = [];
   let imagePreviewUrl = null;
   let svgPreviewUrl = null;
@@ -1090,9 +1091,10 @@ const init = async (context = {}) => {
         const nativeAddEventListener = window.addEventListener.bind(window);
         const nativeParentPostMessage = parent.postMessage.bind(parent);
         const playgroundRunId = ${id};
+        const playgroundSessionId = ${JSON.stringify(sessionId)};
         const playgroundBridgeBuild = "backend-form-bridge-2026-12-22";
         console.info("[fetch bridge] build", playgroundBridgeBuild);
-        const send = (level, args) => nativeParentPostMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
+        const send = (level, args) => nativeParentPostMessage({ __webPlayground: true, sessionId: playgroundSessionId, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
           catch { return String(value); }
         }) }, "*");
@@ -1165,7 +1167,7 @@ const init = async (context = {}) => {
         };
         nativeAddEventListener("message", async event => {
           const data = event.data;
-          if (event.source !== parent || data?.runId !== playgroundRunId) return;
+          if (event.source !== parent || data?.sessionId !== playgroundSessionId || data?.runId !== playgroundRunId) return;
           if (data?.__webPlaygroundCssAnalysisResult) {
             const pending = pendingCssAnalyses.get(data.id);
             if (!pending) return;
@@ -1230,6 +1232,7 @@ const init = async (context = {}) => {
             console.info("[fetch bridge] postMessage", { id, runId: playgroundRunId, raw, method });
             nativeParentPostMessage({
               __webPlaygroundFetch: true,
+              sessionId: playgroundSessionId,
               runId: playgroundRunId,
               id,
               path: requestPath,
@@ -1272,6 +1275,7 @@ const init = async (context = {}) => {
             pendingCssAnalyses.set(id, { resolve, reject });
             nativeParentPostMessage({
               __webPlaygroundCssAnalysis: true,
+              sessionId: playgroundSessionId,
               runId: playgroundRunId,
               id,
               css
@@ -2563,7 +2567,7 @@ const init = async (context = {}) => {
         return;
       }
     }
-    if (event.source !== frame.contentWindow) return;
+    if (event.source !== frame.contentWindow || data?.sessionId !== sessionId) return;
     if (data?.__webPlaygroundCssAnalysis && data.runId === runId) {
       try {
         const ast = (await analyzeSource(String(data.css ?? ""), "css")).ast;
@@ -2598,6 +2602,7 @@ const init = async (context = {}) => {
         if (data.runId !== runId) return;
         frame.contentWindow.postMessage({
           __webPlaygroundCssAnalysisResult: true,
+          sessionId,
           runId: data.runId,
           id: data.id,
           urls
@@ -2719,6 +2724,7 @@ const init = async (context = {}) => {
       }]);
       frame.contentWindow.postMessage({
         __webPlaygroundFetch: true,
+        sessionId,
         runId: data.runId,
         id: data.id,
         status,
