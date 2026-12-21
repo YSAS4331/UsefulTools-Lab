@@ -309,6 +309,7 @@ const init = async (context = {}) => {
     return result;
   };
   let runId = 0;
+  let clientChannel = null;
   const sessionId = crypto.randomUUID();
   let backendRouter = null;
   const serverRuntime = createIsolatedServerRuntime(document, sessionId);
@@ -1090,11 +1091,17 @@ const init = async (context = {}) => {
         const bootstrapScript = document.currentScript;
         const nativeAddEventListener = window.addEventListener.bind(window);
         const nativeParentPostMessage = parent.postMessage.bind(parent);
+        let playgroundPort = null;
+        const pendingBridgeMessages = [];
+        const postToParent = message => {
+          if (!playgroundPort) { pendingBridgeMessages.push(message); return; }
+          playgroundPort.postMessage({ ...message, sessionId: playgroundSessionId });
+        };
         const playgroundRunId = ${id};
         const playgroundSessionId = ${JSON.stringify(sessionId)};
         const playgroundBridgeBuild = "backend-form-bridge-2026-12-22";
         console.info("[fetch bridge] build", playgroundBridgeBuild);
-        const send = (level, args) => nativeParentPostMessage({ __webPlayground: true, sessionId: playgroundSessionId, runId: playgroundRunId, level, args: Array.from(args, value => {
+        const send = (level, args) => postToParent({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
           catch { return String(value); }
         }) }, "*");
@@ -1165,9 +1172,9 @@ const init = async (context = {}) => {
             });
           }
         };
-        nativeAddEventListener("message", async event => {
+        const handleParentMessage = async event => {
           const data = event.data;
-          if (event.source !== parent || data?.sessionId !== playgroundSessionId || data?.runId !== playgroundRunId) return;
+          if (data?.sessionId !== playgroundSessionId || data?.runId !== playgroundRunId) return;
           if (data?.__webPlaygroundCssAnalysisResult) {
             const pending = pendingCssAnalyses.get(data.id);
             if (!pending) return;
@@ -1194,7 +1201,19 @@ const init = async (context = {}) => {
             status: data.status,
             headers: data.headers
           }));
-        });
+        };
+        nativeAddEventListener("message", event => {
+          const data = event.data;
+          if (event.source !== parent || data?.type !== "playground-client:init" ||
+              data.sessionId !== playgroundSessionId || data.runId !== playgroundRunId ||
+              event.ports.length !== 1 || playgroundPort) return;
+          playgroundPort = event.ports[0];
+          playgroundPort.onmessage = handleParentMessage;
+          playgroundPort.start();
+          for (const message of pendingBridgeMessages.splice(0)) {
+            playgroundPort.postMessage({ ...message, sessionId: playgroundSessionId });
+          }
+        }, { once: true });
         const playgroundPageOrigin = "https://playground.local";
         let playgroundCurrentPath = "/";
         const playgroundPageObjectUrls = new Set();
@@ -1230,9 +1249,8 @@ const init = async (context = {}) => {
           return new Promise((resolve, reject) => {
             pendingVfsFetches.set(id, { resolve, reject });
             console.info("[fetch bridge] postMessage", { id, runId: playgroundRunId, raw, method });
-            nativeParentPostMessage({
+            postToParent({
               __webPlaygroundFetch: true,
-              sessionId: playgroundSessionId,
               runId: playgroundRunId,
               id,
               path: requestPath,
@@ -1273,9 +1291,8 @@ const init = async (context = {}) => {
           const id = ++nextCssAnalysisId;
           return new Promise((resolve, reject) => {
             pendingCssAnalyses.set(id, { resolve, reject });
-            nativeParentPostMessage({
+            postToParent({
               __webPlaygroundCssAnalysis: true,
-              sessionId: playgroundSessionId,
               runId: playgroundRunId,
               id,
               css
@@ -1633,6 +1650,18 @@ const init = async (context = {}) => {
       frame.addEventListener("load", () => {
         if (id !== runId) return;
         if (!runtime.parseErrors.length) setStatus("実行しました");
+      }, { once: true });
+      frame.addEventListener("load", () => {
+        if (id !== runId) return;
+        clientChannel?.port1.close();
+        clientChannel?.port2.close();
+        const channel = new MessageChannel();
+        clientChannel = channel;
+        channel.port1.onmessage = handleClientBridgeMessage;
+        channel.port1.start();
+        frame.contentWindow.postMessage({
+          type: "playground-client:init", sessionId, runId: id
+        }, "*", [channel.port2]);
       }, { once: true });
       frame.srcdoc = documentText;
       const previousBlobUrls = previewBlobUrls;
@@ -2555,7 +2584,7 @@ const init = async (context = {}) => {
       setStatus("移動に失敗しました: " + error.message, true);
     }
   }, { signal });
-  window.addEventListener("message", async event => {
+  const handleClientBridgeMessage = async event => {
     const data = event.data;
     if (data?.__webPlaygroundFetch) {
       if (event.source !== frame.contentWindow) {
@@ -2600,7 +2629,7 @@ const init = async (context = {}) => {
         };
         visit(ast);
         if (data.runId !== runId) return;
-        frame.contentWindow.postMessage({
+        clientChannel?.port1.postMessage({
           __webPlaygroundCssAnalysisResult: true,
           sessionId,
           runId: data.runId,
@@ -2608,8 +2637,9 @@ const init = async (context = {}) => {
           urls
         }, "*");
       } catch (error) {
-        frame.contentWindow.postMessage({
+        clientChannel?.port1.postMessage({
           __webPlaygroundCssAnalysisResult: true,
+          sessionId,
           runId: data.runId,
           id: data.id,
           error: error?.message || String(error)
@@ -2722,7 +2752,7 @@ const init = async (context = {}) => {
         hasBackendSource: typeof backendSource === "string",
         backendSourceLength: typeof backendSource === "string" ? backendSource.length : null
       }]);
-      frame.contentWindow.postMessage({
+      clientChannel?.port1.postMessage({
         __webPlaygroundFetch: true,
         sessionId,
         runId: data.runId,
@@ -2735,7 +2765,7 @@ const init = async (context = {}) => {
     }
     if (!data?.__webPlayground || data.runId !== runId) return;
     log(data.level, data.args ?? []);
-  }, { signal });
+  };
 
   cleanup = async () => {
     unregisterBeforeLeave?.();
@@ -2752,6 +2782,9 @@ const init = async (context = {}) => {
     await editorCleanup?.();
     editorCleanup = null;
     frame.srcdoc = "";
+    clientChannel?.port1.close();
+    clientChannel?.port2.close();
+    clientChannel = null;
     serverRuntime.dispose();
     analysisEditor?.remove();
     analysisEditor = null;
