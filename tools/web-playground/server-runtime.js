@@ -140,6 +140,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
       sessionId, runId: 0, role: "parent", onMessage: onPortMessage,
       onError: error => console.error("[server secure channel]", error)
     });
+    secure.ready.catch(readyReject);
     frame.contentWindow.postMessage({
       type: "playground-server:init",
       sessionId
