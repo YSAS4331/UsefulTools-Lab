@@ -1090,7 +1090,7 @@ const init = async (context = {}) => {
         (() => {
         const bootstrapScript = document.currentScript;
         const nativeAddEventListener = window.addEventListener.bind(window);
-        const nativeParentPostMessage = parent.postMessage.bind(parent);
+        const nativeRemoveEventListener = window.removeEventListener.bind(window);
         let playgroundPort = null;
         const pendingBridgeMessages = [];
         const postToParent = message => {
@@ -1202,18 +1202,26 @@ const init = async (context = {}) => {
             headers: data.headers
           }));
         };
-        nativeAddEventListener("message", event => {
+        const handleClientInit = event => {
           const data = event.data;
-          if (event.source !== parent || data?.type !== "playground-client:init" ||
-              data.sessionId !== playgroundSessionId || data.runId !== playgroundRunId ||
-              event.ports.length !== 1 || playgroundPort) return;
-          playgroundPort = event.ports[0];
-          playgroundPort.onmessage = handleParentMessage;
-          playgroundPort.start();
+          if (playgroundPort || event.source !== parent ||
+              data?.type !== "playground-client:init" ||
+              data.sessionId !== playgroundSessionId ||
+              data.runId !== playgroundRunId ||
+              event.ports.length !== 1 ||
+              !event.ports[0]) return;
+
+          const port = event.ports[0];
+          playgroundPort = port;
+          port.onmessage = handleParentMessage;
+          port.start();
+          nativeRemoveEventListener("message", handleClientInit);
+
           for (const message of pendingBridgeMessages.splice(0)) {
-            playgroundPort.postMessage({ ...message, sessionId: playgroundSessionId });
+            port.postMessage({ ...message, sessionId: playgroundSessionId });
           }
-        }, { once: true });
+        };
+        nativeAddEventListener("message", handleClientInit);
         const playgroundPageOrigin = "https://playground.local";
         let playgroundCurrentPath = "/";
         const playgroundPageObjectUrls = new Set();
@@ -1657,7 +1665,10 @@ const init = async (context = {}) => {
         clientChannel?.port2.close();
         const channel = new MessageChannel();
         clientChannel = channel;
-        channel.port1.onmessage = handleClientBridgeMessage;
+        channel.port1.onmessage = event => {
+          if (clientChannel !== channel) return;
+          handleClientBridgeMessage(event);
+        };
         channel.port1.start();
         frame.contentWindow.postMessage({
           type: "playground-client:init", sessionId, runId: id
