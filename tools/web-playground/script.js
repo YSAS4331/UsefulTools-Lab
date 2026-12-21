@@ -2597,14 +2597,12 @@ const init = async (context = {}) => {
   }, { signal });
   const handleClientBridgeMessage = async event => {
     const data = event.data;
-    if (data?.__webPlaygroundFetch) {
-      if (data.runId !== runId) {
-        log("warn", ["[backend bridge] ignored request: stale runId", { id: data.id, receivedRunId: data.runId, activeRunId: runId }]);
-        return;
-      }
-    }
-    if (data?.sessionId !== sessionId) return;
-    if (data?.__webPlaygroundCssAnalysis && data.runId === runId) {
+    if (!data || typeof data !== "object" || Array.isArray(data) ||
+        data.sessionId !== sessionId || data.runId !== runId) return;
+
+    if (data.__webPlaygroundCssAnalysis === true) {
+      if (!Number.isSafeInteger(data.id) || data.id < 1 ||
+          typeof data.css !== "string" || data.css.length > 1_000_000) return;
       try {
         const ast = (await analyzeSource(String(data.css ?? ""), "css")).ast;
         const urls = [];
@@ -2654,7 +2652,13 @@ const init = async (context = {}) => {
       }
       return;
     }
-    if (data?.__webPlaygroundFetch && data.runId === runId) {
+    if (data.__webPlaygroundFetch === true) {
+      if (!Number.isSafeInteger(data.id) || data.id < 1 ||
+          typeof data.path !== "string" || data.path.length > 4096 ||
+          typeof data.method !== "string" || data.method.length > 32 ||
+          !Array.isArray(data.requestHeaders) || data.requestHeaders.length > 100 ||
+          (data.requestBody !== null && data.requestBody !== undefined &&
+            !(data.requestBody instanceof ArrayBuffer))) return;
       log("info", ["[backend bridge] request received", { id: data.id, path: data.path, method: data.method }]);
       let status = 200;
       let body = null;
@@ -2770,8 +2774,11 @@ const init = async (context = {}) => {
       });
       return;
     }
-    if (!data?.__webPlayground || data.runId !== runId) return;
-    log(data.level, data.args ?? []);
+    if (data.__webPlayground === true &&
+        ["log", "info", "warn", "error"].includes(data.level) &&
+        Array.isArray(data.args) && data.args.length <= 100) {
+      log(data.level, data.args);
+    }
   };
 
   cleanup = async () => {
