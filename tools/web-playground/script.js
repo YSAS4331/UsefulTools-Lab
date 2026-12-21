@@ -833,22 +833,10 @@ const init = async (context = {}) => {
       const projectFiles = await readProjectSnapshot();
       backendRouter = null;
       const backendConfigFile = projectFiles["playground-config.json"];
-      log("info", ["[backend config] project snapshot", {
-        activeRoot,
-        hasConfig: Boolean(backendConfigFile),
-        configCandidates: Object.keys(projectFiles).filter(name => name.endsWith("playground-config.json"))
-      }]);
       if (backendConfigFile) {
         try {
           const parsedBackendConfig = JSON.parse(backendConfigFile.content);
           backendRouter = createBackendRouter(parsedBackendConfig);
-          log("info", ["[backend config] router state", {
-            enabled: Boolean(backendRouter),
-            configuredEnabled: parsedBackendConfig?.backend?.enabled === true,
-            basePath: backendRouter?.basePath ?? null,
-            routeKeys: Object.keys(parsedBackendConfig?.backend?.routes || {})
-          }]);
-          if (backendRouter) log("info", ["疑似バックエンドランタイムを有効化しました。", backendRouter.basePath]);
         } catch (error) {
           log("error", ["playground-config.json:", error.message]);
           setStatus("バックエンド設定を読み込めませんでした", true);
