@@ -1104,7 +1104,7 @@ const init = async (context = {}) => {
         const send = (level, args) => postToParent({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
           catch { return String(value); }
-        }) }, "*");
+        }) });
         for (const level of ["log", "info", "warn", "error"]) {
           const original = console[level].bind(console);
           console[level] = (...args) => { original(...args); send(level, args); };
@@ -2587,16 +2587,12 @@ const init = async (context = {}) => {
   const handleClientBridgeMessage = async event => {
     const data = event.data;
     if (data?.__webPlaygroundFetch) {
-      if (event.source !== frame.contentWindow) {
-        log("warn", ["[backend bridge] ignored request: source mismatch", { id: data.id, path: data.path, method: data.method }]);
-        return;
-      }
       if (data.runId !== runId) {
         log("warn", ["[backend bridge] ignored request: stale runId", { id: data.id, receivedRunId: data.runId, activeRunId: runId }]);
         return;
       }
     }
-    if (event.source !== frame.contentWindow || data?.sessionId !== sessionId) return;
+    if (data?.sessionId !== sessionId) return;
     if (data?.__webPlaygroundCssAnalysis && data.runId === runId) {
       try {
         const ast = (await analyzeSource(String(data.css ?? ""), "css")).ast;
