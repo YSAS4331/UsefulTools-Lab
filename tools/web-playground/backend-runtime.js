@@ -5,7 +5,7 @@ const normalizeBasePath = value => {
   if (typeof value !== "string" || !value.startsWith("/") || /[?#\\\\]/.test(value)) {
     throw new TypeError("backend.basePath must be an absolute URL path.");
   }
-  const normalized = value.replace(/\\/+$/, "");
+  const normalized = value.replace(/\/+$/, "");
   return normalized || "/";
 };
 
@@ -24,7 +24,7 @@ const normalizeRoutePath = value => {
 
 const validateTarget = value => {
   if (typeof value !== "string" || !value.trim() || value.startsWith("/") ||
-      value.includes("\\\\") || value.split("/").some(part =>
+      value.includes("\\") || value.split("/").some(part =>
         !part || part === "." || part === ".." || part.startsWith("."))) {
     throw new TypeError("Route targets must be project-relative file paths.");
   }
@@ -35,10 +35,10 @@ const normalizePagePath = value => {
   if (typeof value !== "string" || !value.trim()) {
     throw new TypeError("SSR page route keys must be non-empty paths.");
   }
-  if (/^[^/]+\\.html?$/i.test(value)) {
+  if (/^[^/]+\.html?$/i.test(value)) {
     return value.toLowerCase() === "index.html" || value.toLowerCase() === "index.htm"
       ? "/"
-      : normalizeRoutePath("/" + value.replace(/\\.html?$/i, ""));
+      : normalizeRoutePath("/" + value.replace(/\.html?$/i, ""));
   }
   return normalizeRoutePath(value);
 };
@@ -54,7 +54,7 @@ const compileRoute = (pattern, file) => {
 };
 
 const matchCompiledRoute = (routes, pathname) => {
-  const actual = pathname === "/" ? [] : pathname.replace(/^\\//, "").split("/");
+  const actual = pathname === "/" ? [] : pathname.replace(/^\//, "").split("/");
   for (const route of routes) {
     if (route.segments.length !== actual.length) continue;
     const params = Object.create(null);
