@@ -9,6 +9,8 @@ export const createSecureMessageChannel = (port, {
   const inboundDirection = role === "parent" ? "child-to-parent" : "parent-to-child";
   let txKey, rxKey, localKeyPair, peerReady = false, disposed = false;
   let txSequence = 0, rxSequence = 0;
+  let sendQueue = Promise.resolve();
+  let receiveQueue = Promise.resolve();
   let readyResolve, readyReject;
   const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
   const encode = value => {
@@ -44,21 +46,25 @@ export const createSecureMessageChannel = (port, {
   const aadFor = (sequence, direction) => new TextEncoder().encode(JSON.stringify([
     protocol, sessionId, runId, direction, sequence
   ]));
-  const send = async payload => {
-    await ready;
-    if (disposed) throw new Error("Secure channel is closed.");
-    const sequence = ++txSequence;
-    const nonce = crypto.getRandomValues(new Uint8Array(12));
-    const plaintext = new TextEncoder().encode(JSON.stringify(encode(payload)));
-    const ciphertext = await crypto.subtle.encrypt({
-      name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
-    }, txKey, plaintext);
-    port.postMessage({
-      __secureChannel: protocol, sessionId, runId, sequence,
-      nonce: nonce.buffer, ciphertext
+  const send = payload => {
+    const task = sendQueue.then(async () => {
+      await ready;
+      if (disposed) throw new Error("Secure channel is closed.");
+      const sequence = ++txSequence;
+      const nonce = crypto.getRandomValues(new Uint8Array(12));
+      const plaintext = new TextEncoder().encode(JSON.stringify(encode(payload)));
+      const ciphertext = await crypto.subtle.encrypt({
+        name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
+      }, txKey, plaintext);
+      port.postMessage({
+        __secureChannel: protocol, sessionId, runId, sequence,
+        nonce: nonce.buffer, ciphertext
+      });
     });
+    sendQueue = task.catch(() => {});
+    return task;
   };
-  const onPortMessage = async event => {
+  const processPortMessage = async event => {
     const message = event.data;
     try {
       if (!message || typeof message !== "object" || message.sessionId !== sessionId) return;
@@ -101,6 +107,9 @@ export const createSecureMessageChannel = (port, {
     } catch (error) {
       onError?.(error);
     }
+  };
+  const onPortMessage = event => {
+    receiveQueue = receiveQueue.then(() => processPortMessage(event)).catch(error => onError?.(error));
   };
   const start = async () => {
     try {
