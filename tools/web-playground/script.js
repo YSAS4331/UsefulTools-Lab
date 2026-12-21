@@ -1336,8 +1336,8 @@ const init = async (context = {}) => {
             const shouldWait = script.hasAttribute("src") || script.type === "module";
             const loaded = shouldWait
               ? new Promise((resolve, reject) => {
-                  script.nativeAddEventListener("load", resolve, { once: true });
-                  script.nativeAddEventListener("error", () => reject(new Error("SSR script failed to load: " + (script.src || "inline module"))), { once: true });
+                  script.addEventListener("load", resolve, { once: true });
+                  script.addEventListener("error", () => reject(new Error("SSR script failed to load: " + (script.src || "inline module"))), { once: true });
                 })
               : null;
             (descriptor.parent === "head" ? document.head : document.body).append(script);
@@ -1472,7 +1472,7 @@ const init = async (context = {}) => {
             this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
             if ((/^[a-z][a-z0-9+.-]*:/i.test(this._url) || this._url.startsWith("//")) && !this._url.toLowerCase().startsWith("vfs://")) {
               this._native=new NativeXHR(); this._native.open(method,url,async);
-              for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.nativeAddEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
+              for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
             }
           }
           setRequestHeader(name,value) { if(this._native)this._native.setRequestHeader(name,value); else this._headers.append(name,value); }
