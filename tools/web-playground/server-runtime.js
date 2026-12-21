@@ -1,57 +1,80 @@
 const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 (() => {
-  const send = (message, transfer = []) => parent.postMessage(message, "*", transfer);
-  addEventListener("message", async event => {
+  let port = null;
+  let sessionId = null;
+  const pending = new Set();
+  const send = message => {
+    if (!port || !sessionId) return;
+    port.postMessage({ ...message, sessionId });
+  };
+
+  addEventListener("message", event => {
     const data = event.data;
-    if (event.source !== parent || data?.type !== "playground-server:execute") return;
-    const { id, source, url, method, headers, body, env, params } = data;
-    try {
-      if (typeof source !== "string" || source.length > 2_000_000) throw new TypeError("Invalid server module source.");
-      const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(source);
-      const module = await import(moduleUrl);
-      if (typeof module.default !== "function") throw new TypeError("Server module must default-export handler(request, env, params).");
-      const normalizedMethod = String(method || "GET").toUpperCase();
-      const request = new Request(url, {
-        method: normalizedMethod,
-        headers: Array.isArray(headers) ? headers : [],
-        body: ["GET", "HEAD"].includes(normalizedMethod) ? undefined : body ?? undefined
-      });
-      const response = await module.default(
-        request,
-        Object.freeze(env && typeof env === "object" ? { ...env } : {}),
-        Object.freeze(params && typeof params === "object" ? { ...params } : {})
-      );
-      if (!(response instanceof Response)) throw new TypeError("Server handler must return a Response.");
-      const responseBody = await response.arrayBuffer();
-      send({
-        type: "playground-server:response",
-        id,
-        status: response.status,
-        statusText: response.statusText,
-        headers: [...response.headers],
-        body: responseBody
-      }, [responseBody]);
-    } catch (error) {
-      const responseBody = new TextEncoder().encode(JSON.stringify({
-        error: "Server execution failed",
-        message: String(error?.message || error)
-      })).buffer;
-      send({
-        type: "playground-server:response",
-        id,
-        status: 500,
-        statusText: "Internal Server Error",
-        headers: [["content-type", "application/json; charset=utf-8"]],
-        body: responseBody,
-        error: String(error?.stack || error?.message || error)
-      }, [responseBody]);
-    }
-  });
-  send({ type: "playground-server:ready" });
+    if (event.source !== parent || data?.type !== "playground-server:init" ||
+        typeof data.sessionId !== "string" || event.ports.length !== 1 || port) return;
+    sessionId = data.sessionId;
+    port = event.ports[0];
+    port.onmessage = async messageEvent => {
+      const request = messageEvent.data;
+      if (request?.type !== "playground-server:execute" ||
+          request.sessionId !== sessionId ||
+          !Number.isSafeInteger(request.id) || pending.has(request.id)) return;
+      pending.add(request.id);
+      const { id, source, url, method, headers, body, env, params } = request;
+      try {
+        if (typeof source !== "string" || source.length > 2_000_000) throw new TypeError("Invalid server module source.");
+        const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(source);
+        const module = await import(moduleUrl);
+        if (typeof module.default !== "function") throw new TypeError("Server module must default-export handler(request, env, params).");
+        const normalizedMethod = String(method || "GET").toUpperCase();
+        const request = new Request(url, {
+          method: normalizedMethod,
+          headers: Array.isArray(headers) ? headers : [],
+          body: ["GET", "HEAD"].includes(normalizedMethod) ? undefined : body ?? undefined
+        });
+        const response = await module.default(
+          request,
+          Object.freeze(env && typeof env === "object" ? { ...env } : {}),
+          Object.freeze(params && typeof params === "object" ? { ...params } : {})
+        );
+        if (!(response instanceof Response)) throw new TypeError("Server handler must return a Response.");
+        const responseBody = await response.arrayBuffer();
+        send({
+          type: "playground-server:response",
+          id,
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers],
+          body: responseBody
+        });
+      } catch (error) {
+        const responseBody = new TextEncoder().encode(JSON.stringify({
+          error: "Server execution failed",
+          message: String(error?.message || error)
+        })).buffer;
+        send({
+          type: "playground-server:response",
+          id,
+          status: 500,
+          statusText: "Internal Server Error",
+          headers: [["content-type", "application/json; charset=utf-8"]],
+          body: responseBody,
+          error: String(error?.stack || error?.message || error)
+        });
+      } finally {
+        pending.delete(id);
+      }
+    };
+    port.start();
+    send({ type: "playground-server:ready" });
+  }, { once: true });
 })();
 <\/script>`;
 
-export const createIsolatedServerRuntime = (ownerDocument = document) => {
+export const createIsolatedServerRuntime = (ownerDocument = document, sessionId = crypto.randomUUID()) => {
+  if (typeof sessionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+    throw new TypeError("A valid session UUID is required.");
+  }
   const frame = ownerDocument.createElement("iframe");
   frame.title = "Web Playground isolated server runtime";
   frame.setAttribute("sandbox", "allow-scripts");
@@ -63,53 +86,78 @@ export const createIsolatedServerRuntime = (ownerDocument = document) => {
   let readyResolve;
   let readyReject;
   let disposed = false;
+  let channel = null;
   const ready = new Promise((resolve, reject) => {
     readyResolve = resolve;
     readyReject = reject;
   });
-  const onMessage = event => {
-    if (event.source !== frame.contentWindow) return;
+  const onPortMessage = event => {
     const data = event.data;
-    if (data?.type === "playground-server:ready") {
+    if (!data || data.sessionId !== sessionId) return;
+    if (data.type === "playground-server:ready") {
       readyResolve();
       return;
     }
-    if (data?.type !== "playground-server:response" || !Number.isSafeInteger(data.id)) return;
+    if (data.type !== "playground-server:response" || !Number.isSafeInteger(data.id)) return;
     const task = pending.get(data.id);
     if (!task) return;
     pending.delete(data.id);
+    if (!Number.isInteger(data.status) || data.status < 200 || data.status > 599 ||
+        !(data.body instanceof ArrayBuffer) || !Array.isArray(data.headers) ||
+        data.headers.length > 100) {
+      task.reject(new TypeError("Invalid server response envelope."));
+      return;
+    }
     if (data.error) task.onError?.(data.error);
     const noBodyStatus = [204, 205, 304].includes(data.status);
-    task.resolve(new Response(noBodyStatus ? null : data.body ?? null, {
-      status: data.status,
-      statusText: data.statusText,
-      headers: data.headers || []
-    }));
+    try {
+      task.resolve(new Response(noBodyStatus ? null : data.body, {
+        status: data.status,
+        statusText: typeof data.statusText === "string" ? data.statusText.slice(0, 128) : "",
+        headers: data.headers
+      }));
+    } catch (error) {
+      task.reject(error);
+    }
   };
-  ownerDocument.defaultView.addEventListener("message", onMessage);
+  const onFrameLoad = () => {
+    if (disposed || channel) return;
+    channel = new MessageChannel();
+    channel.port1.onmessage = onPortMessage;
+    channel.port1.start();
+    frame.contentWindow.postMessage({
+      type: "playground-server:init",
+      sessionId
+    }, "*", [channel.port2]);
+  };
+  frame.addEventListener("load", onFrameLoad);
   frame.srcdoc = SERVER_FRAME_HTML;
   (ownerDocument.body || ownerDocument.documentElement).append(frame);
 
   return {
     ready,
+    sessionId,
     async execute({ source, url, method = "GET", headers = [], body = null, env = {}, params = {}, onError } = {}) {
       if (disposed) throw new Error("Server runtime has been disposed.");
       await ready;
+      if (disposed || !channel) throw new Error("Server runtime is not connected.");
       const id = ++nextId;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject, onError });
         const payload = {
-          type: "playground-server:execute", id, source, url, method,
+          type: "playground-server:execute", sessionId, id, source, url, method,
           headers, body: body instanceof ArrayBuffer ? body.slice(0) : body,
           env, params
         };
-        frame.contentWindow.postMessage(payload, "*");
+        channel.port1.postMessage(payload);
       });
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      ownerDocument.defaultView.removeEventListener("message", onMessage);
+      frame.removeEventListener("load", onFrameLoad);
+      channel?.port1.close();
+      channel = null;
       for (const task of pending.values()) task.reject(new Error("Server runtime disposed."));
       pending.clear();
       frame.remove();
