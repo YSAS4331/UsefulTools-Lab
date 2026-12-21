@@ -2631,7 +2631,7 @@ const init = async (context = {}) => {
           runId: data.runId,
           id: data.id,
           urls
-        }, "*");
+        });
       } catch (error) {
         clientChannel?.port1.postMessage({
           __webPlaygroundCssAnalysisResult: true,
@@ -2639,7 +2639,7 @@ const init = async (context = {}) => {
           runId: data.runId,
           id: data.id,
           error: error?.message || String(error)
-        }, "*");
+        });
       }
       return;
     }
@@ -2756,7 +2756,7 @@ const init = async (context = {}) => {
         status,
         body,
         headers: { "Content-Type": mime }
-      }, "*");
+      });
       return;
     }
     if (!data?.__webPlayground || data.runId !== runId) return;
