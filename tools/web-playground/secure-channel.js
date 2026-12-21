@@ -4,6 +4,14 @@ export const createSecureMessageChannel = (port, {
   if (!port || !["parent", "child"].includes(role) || typeof sessionId !== "string") {
     throw new TypeError("Invalid secure channel options.");
   }
+  const subtle = crypto.subtle;
+  const subtleGenerateKey = subtle.generateKey.bind(subtle);
+  const subtleExportKey = subtle.exportKey.bind(subtle);
+  const subtleImportKey = subtle.importKey.bind(subtle);
+  const subtleDeriveBits = subtle.deriveBits.bind(subtle);
+  const subtleDeriveKey = subtle.deriveKey.bind(subtle);
+  const subtleEncrypt = subtle.encrypt.bind(subtle);
+  const subtleDecrypt = subtle.decrypt.bind(subtle);
   const protocol = "web-playground-secure-v1";
   const outboundDirection = role === "parent" ? "parent-to-child" : "child-to-parent";
   const inboundDirection = role === "parent" ? "child-to-parent" : "parent-to-child";
@@ -58,7 +66,7 @@ export const createSecureMessageChannel = (port, {
       nonce.set(txNoncePrefix, 0);
       new DataView(nonce.buffer).setBigUint64(4, BigInt(sequence));
       const plaintext = new TextEncoder().encode(JSON.stringify(encode(payload)));
-      const ciphertext = await crypto.subtle.encrypt({
+      const ciphertext = await subtleEncrypt({
         name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
       }, txKey, plaintext);
       txSequence = sequence;
@@ -79,15 +87,15 @@ export const createSecureMessageChannel = (port, {
         if (peerReady || message.protocol !== protocol || message.runId !== runId ||
             !message.publicKey || message.publicKey.kty !== "EC" ||
             message.publicKey.crv !== "P-256" || "d" in message.publicKey) return;
-        const peerKey = await crypto.subtle.importKey(
+        const peerKey = await subtleImportKey(
           "jwk", message.publicKey, { name: "ECDH", namedCurve: "P-256" }, false, []
         );
-        const secret = await crypto.subtle.deriveBits(
+        const secret = await subtleDeriveBits(
           { name: "ECDH", public: peerKey }, localKeyPair.privateKey, 256
         );
-        const material = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey"]);
+        const material = await subtleImportKey("raw", secret, "HKDF", false, ["deriveKey"]);
         const salt = new TextEncoder().encode(sessionId);
-        const derive = direction => crypto.subtle.deriveKey({
+        const derive = direction => subtleDeriveKey({
           name: "HKDF", hash: "SHA-256", salt,
           info: new TextEncoder().encode(protocol + "/" + direction)
         }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
@@ -105,7 +113,7 @@ export const createSecureMessageChannel = (port, {
           !(message.nonce instanceof ArrayBuffer) || message.nonce.byteLength !== 12 ||
           !(message.ciphertext instanceof ArrayBuffer)) return;
       const sequence = message.sequence;
-      const plaintext = await crypto.subtle.decrypt({
+      const plaintext = await subtleDecrypt({
         name: "AES-GCM", iv: new Uint8Array(message.nonce),
         additionalData: aadFor(sequence, inboundDirection), tagLength: 128
       }, rxKey, message.ciphertext);
@@ -120,11 +128,11 @@ export const createSecureMessageChannel = (port, {
   };
   const start = async () => {
     try {
-      localKeyPair = await crypto.subtle.generateKey(
+      localKeyPair = await subtleGenerateKey(
         { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]
       );
       localReadyResolve();
-      const publicKey = await crypto.subtle.exportKey("jwk", localKeyPair.publicKey);
+      const publicKey = await subtleExportKey("jwk", localKeyPair.publicKey);
       port.postMessage({ __secureChannel: "hello", protocol, sessionId, runId, publicKey });
     } catch (error) {
       localReadyReject(error);
