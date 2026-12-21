@@ -37,9 +37,21 @@ export const createBackendRouter = config => {
   if (!isPlainObject(backend) || backend.enabled !== true) return null;
 
   const basePath = normalizeBasePath(backend.basePath ?? "/api");
-  const routeConfig = backend.routes;
+  const routeConfig = backend.routes ?? {};
   if (!isPlainObject(routeConfig)) {
     throw new TypeError("backend.routes must be an object mapping URL paths to files.");
+  }
+  const pageConfig = backend.pages ?? {};
+  if (!isPlainObject(pageConfig)) {
+    throw new TypeError("backend.pages must be an object mapping HTML files to page handlers.");
+  }
+  const pages = new Map();
+  for (const [pagePath, target] of Object.entries(pageConfig)) {
+    const normalizedPagePath = validateTarget(pagePath);
+    if (!/\\.html?$/i.test(normalizedPagePath)) {
+      throw new TypeError(`SSR page keys must be HTML file paths: ${pagePath}`);
+    }
+    pages.set(normalizedPagePath, validateTarget(target));
   }
 
   const envConfig = backend.env ?? {};
@@ -70,6 +82,9 @@ export const createBackendRouter = config => {
   return {
     basePath,
     env,
+    matchPage(pagePath) {
+      return pages.has(pagePath) ? { file: pages.get(pagePath) } : null;
+    },
     match(pathname) {
       let path = pathname;
       if (basePath !== "/") {
