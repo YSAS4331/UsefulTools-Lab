@@ -98,7 +98,7 @@
         "developer"
       ],
       "title": "Web Playground",
-      "description": "HTML・CSS・JavaScriptを複数ファイルで編集し、Import Mapを使ったES Modulesとしてブラウザ上で実行できます。",
+      "description": "複数ファイルのHTML・CSS・JavaScriptを編集・実行でき、APIルーティングとpage.njsによるSSRにも対応したブラウザ開発環境です。",
       "url": "/tools/web-playground/",
       "icon": "code",
       "keywords": [
