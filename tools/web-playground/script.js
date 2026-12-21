@@ -1193,18 +1193,51 @@ const init = async (context = {}) => {
           playgroundPageObjectUrls.add(objectUrl);
           return objectUrl;
         };
+        const cssParserModules = Promise.all([
+          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.11.23/codes/lexers/css.js"),
+          import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.11.23/codes/parsers/css.js")
+        ]).then(([lexer, parser]) => ({
+          CSSLexer: lexer.CSSLexer,
+          CSSParser: parser.CSSParser
+        }));
         const rewritePlaygroundCss = async (css, basePath) => {
-          const pattern = /url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi;
-          const matches = [...css.matchAll(pattern)];
-          let output = "";
-          let offset = 0;
-          for (const match of matches) {
-            const raw = (match[2] ?? match[3] ?? "").trim();
-            const replacement = await createPlaygroundAssetUrl(raw, basePath);
-            output += css.slice(offset, match.index) + 'url("' + replacement.replace(/"/g, "\\\"") + '")';
-            offset = match.index + match[0].length;
+          const { CSSLexer, CSSParser } = await cssParserModules;
+          const ast = CSSParser.parse(CSSLexer.tokenize(css), css);
+          const replacements = [];
+          const visit = node => {
+            if (!node || typeof node !== "object") return;
+            if (Array.isArray(node)) {
+              for (const child of node) visit(child);
+              return;
+            }
+            if (node.type === "Function" && node.name.toLowerCase() === "url") {
+              const children = [...(node.children || [])];
+              while (children.length && ["Whitespace", "Comment"].includes(children[0].type)) children.shift();
+              while (children.length && ["Whitespace", "Comment"].includes(children.at(-1).type)) children.pop();
+              const first = children[0];
+              const last = children.at(-1);
+              if (first && last) {
+                const raw = children.length === 1 && first.type === "String"
+                  ? first.value
+                  : css.slice(first.start, last.end).trim();
+                replacements.push({ start: node.start, end: node.end, raw });
+              }
+            }
+            for (const [key, value] of Object.entries(node)) {
+              if (key === "parent" || key === "scope" || key === "analysis") continue;
+              if (value && typeof value === "object") visit(value);
+            }
+          };
+          visit(ast);
+          for (const item of replacements) {
+            item.value = await createPlaygroundAssetUrl(item.raw, basePath);
           }
-          return output + css.slice(offset);
+          let output = css;
+          for (const item of replacements.sort((a, b) => b.start - a.start)) {
+            const escaped = item.value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            output = output.slice(0, item.start) + 'url("' + escaped + '")' + output.slice(item.end);
+          }
+          return output;
         };
         const preparePlaygroundHtml = async (parsed, pagePath) => {
           const resources = parsed.querySelectorAll("img[src],audio[src],video[src],video[poster],source[src],track[src],input[type='image'][src],link[href]");
