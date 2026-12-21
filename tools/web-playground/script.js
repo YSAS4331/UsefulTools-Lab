@@ -1,5 +1,6 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
 import { createBackendRouter } from "./backend-runtime.js";
+import { createIsolatedServerRuntime } from "./server-runtime.js";
 import { enableModuleCompletionContext } from "./module-completion.js";
 import { loadToolComponents } from "/tools/components/loader.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
@@ -309,6 +310,7 @@ const init = async (context = {}) => {
   };
   let runId = 0;
   let backendRouter = null;
+  const serverRuntime = createIsolatedServerRuntime(document);
   let previewBlobUrls = [];
   let imagePreviewUrl = null;
   let svgPreviewUrl = null;
@@ -868,19 +870,14 @@ const init = async (context = {}) => {
         if (!pageFile || pageFile.binary) {
           throw new Error(`SSR page handler not found: ${pageHandler.file}`);
         }
-        const pageModuleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(pageFile.content ?? "");
-        const pageModule = await import(pageModuleUrl);
-        if (typeof pageModule.default !== "function") {
-          throw new TypeError("SSR page module must have a default-exported handler(request, env, params) function.");
-        }
-        const pageResponse = await pageModule.default(
-          new Request("https://playground.local/", { method: "GET" }),
-          Object.freeze({ ...backendRouter.env }),
-          Object.freeze({ ...pageHandler.params })
-        );
-        if (!(pageResponse instanceof Response)) {
-          throw new TypeError("SSR page handler(request, env, params) must return a Response.");
-        }
+        const pageResponse = await serverRuntime.execute({
+          source: pageFile.content ?? "",
+          url: "https://playground.local/",
+          method: "GET",
+          env: backendRouter.env,
+          params: pageHandler.params,
+          onError: message => log("error", ["[server iframe]", message])
+        });
         const pageContentType = (pageResponse.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
         if (pageContentType !== "text/html") {
           throw new TypeError(`SSR page handler must return text/html; received ${pageContentType || "no Content-Type"}.`);
@@ -2685,6 +2682,22 @@ const init = async (context = {}) => {
             mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
           }
         }
+        if (typeof backendSource === "string") {
+          const serverResponse = await serverRuntime.execute({
+            source: backendSource,
+            url: data.url,
+            method: data.method,
+            headers: data.requestHeaders || [],
+            body: data.requestBody ?? null,
+            env: backendRouter?.env || {},
+            params: backendParams || {},
+            onError: message => log("error", ["[server iframe]", message])
+          });
+          status = serverResponse.status;
+          mime = serverResponse.headers.get("content-type") || mime;
+          body = data.method === "HEAD" ? null : await serverResponse.arrayBuffer();
+          backendSource = null;
+        }
       } catch (error) {
         status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
         log("error", ["[backend bridge] request processing failed", {
@@ -2710,14 +2723,7 @@ const init = async (context = {}) => {
         id: data.id,
         status,
         body,
-        headers: { "Content-Type": mime },
-        backendSource,
-        env: backendRouter?.env || {},
-        params: backendParams,
-        url: data.url,
-        method: data.method,
-        requestHeaders: data.requestHeaders,
-        requestBody: data.requestBody
+        headers: { "Content-Type": mime }
       }, "*");
       return;
     }
@@ -2740,6 +2746,7 @@ const init = async (context = {}) => {
     await editorCleanup?.();
     editorCleanup = null;
     frame.srcdoc = "";
+    serverRuntime.dispose();
     analysisEditor?.remove();
     analysisEditor = null;
     previewBlobUrls.forEach(url => URL.revokeObjectURL(url));
