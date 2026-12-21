@@ -8,12 +8,18 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
     port.postMessage({ ...message, sessionId });
   };
 
-  addEventListener("message", event => {
+  const handleServerInit = event => {
     const data = event.data;
-    if (event.source !== parent || data?.type !== "playground-server:init" ||
-        typeof data.sessionId !== "string" || event.ports.length !== 1 || port) return;
+    if (port || event.source !== parent ||
+        data?.type !== "playground-server:init" ||
+        typeof data.sessionId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.sessionId) ||
+        event.ports.length !== 1 ||
+        !event.ports[0]) return;
+
     sessionId = data.sessionId;
     port = event.ports[0];
+    removeEventListener("message", handleServerInit);
     port.onmessage = async messageEvent => {
       const request = messageEvent.data;
       if (request?.type !== "playground-server:execute" ||
@@ -67,7 +73,8 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
     };
     port.start();
     send({ type: "playground-server:ready" });
-  }, { once: true });
+  };
+  addEventListener("message", handleServerInit);
 })();
 <\/script>`;
 
