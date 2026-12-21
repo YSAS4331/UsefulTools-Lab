@@ -1707,6 +1707,8 @@ const init = async (context = {}) => {
           },
           onError: error => log("error", ["[client secure channel]", error?.message || String(error)])
         });
+        clientSecure.ready.then(() => log("info", ["[client secure channel] ready"]))
+          .catch(error => log("error", ["[client secure handshake]", error?.message || String(error)]));
         frame.contentWindow.postMessage({
           type: "playground-client:init", sessionId, runId: id
         }, "*", [channel.port2]);
