@@ -38,6 +38,14 @@ const cases = [
     path: "/api%2f..%2fhealth",
     url: "https://playground.local/api%2f..%2fhealth"
   }), false],
+  ["Double-encoded traversal rejected", makeRequest({
+    path: "/%252e%252e/api/health",
+    url: "https://playground.local/%252e%252e/api/health"
+  }), false],
+  ["Triple-encoded slash rejected", makeRequest({
+    path: "/api%25252fsecret",
+    url: "https://playground.local/api%25252fsecret"
+  }), false],
   ["Oversized body rejected", makeRequest({
     method: "POST",
     requestBody: new ArrayBuffer(2 * 1024 * 1024 + 1)
