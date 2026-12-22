@@ -2,6 +2,7 @@ import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/ed
 import { createBackendRouter } from "./backend-runtime.js";
 import { createIsolatedServerRuntime } from "./server-runtime.js";
 import { createSecureMessageChannel } from "./secure-channel.js";
+import { validateClientFetchRequest } from "./bridge-validation.js";
 import { enableModuleCompletionContext } from "./module-completion.js";
 import { loadToolComponents } from "/tools/components/loader.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
@@ -2692,26 +2693,33 @@ const init = async (context = {}) => {
       return;
     }
     if (data.__webPlaygroundFetch === true) {
-      if (!Number.isSafeInteger(data.id) || data.id < 1 ||
-          typeof data.path !== "string" || data.path.length > 4096 ||
-          typeof data.method !== "string" || data.method.length > 32 ||
-          !Array.isArray(data.requestHeaders) || data.requestHeaders.length > 100 ||
-          (data.requestBody !== null && data.requestBody !== undefined &&
-            !(data.requestBody instanceof ArrayBuffer))) return;
-      log("info", ["[backend bridge] request received", { id: data.id, path: data.path, method: data.method }]);
+      const validation = validateClientFetchRequest(data, { sessionId, runId });
+      if (!validation.ok) {
+        log("warn", ["[backend bridge] request rejected", { id: id, reason: validation.reason }]);
+        if (Number.isSafeInteger(id) && id > 0) {
+          clientSecure?.send({
+            __webPlaygroundFetch: true, sessionId, runId, id: id,
+            error: "Request rejected by parent validation."
+          }).catch(error => log("error", ["[client secure channel]", error?.message || String(error)]));
+        }
+        return;
+      }
+      const request = validation.value;
+      const { id, path, url, method, requestHeaders, requestBody } = request;
+      log("info", ["[backend bridge] request received", { id: id, path: path, method: method }]);
       let status = 200;
       let body = null;
       let mime = "application/octet-stream";
       let backendSource = null;
       let backendParams = null;
       try {
-        const requestUrl = new URL(data.path, "https://playground.local/");
+        const requestUrl = new URL(path, "https://playground.local/");
         const backendRoute = backendRouter?.match(requestUrl.pathname);
         const pageRoute = backendRoute ? null : backendRouter?.matchPage(requestUrl.pathname);
         const matchedRoute = pageRoute || backendRoute;
         log("info", ["[backend bridge] route match", {
           pathname: requestUrl.pathname,
-          method: data.method,
+          method: method,
           type: pageRoute ? "page" : backendRoute ? "api" : null,
           basePath: backendRouter?.basePath ?? null,
           matched: Boolean(matchedRoute),
@@ -2741,7 +2749,7 @@ const init = async (context = {}) => {
             }]);
           }
         } else {
-          const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
+          const resolved = resolveVfsUrl(path, { root: activeRoot, from: "index.html" });
           if (!resolved) throw new Error("Invalid VFS URL");
           const { root: rootName, path: normalized } = resolved;
           await fsWriteQueue;
@@ -2752,7 +2760,7 @@ const init = async (context = {}) => {
           } else {
             const fullPath = [rootName, normalized].filter(Boolean).join("/");
             const bytes = await fs.readFile("/" + fullPath);
-            body = data.method === "HEAD" ? null : bytes;
+            body = method === "HEAD" ? null : bytes;
             const extension = normalized.split(".").pop().toLowerCase();
             const mimeTypes = {
               html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8",
@@ -2770,34 +2778,34 @@ const init = async (context = {}) => {
         if (typeof backendSource === "string") {
           const serverResponse = await serverRuntime.execute({
             source: backendSource,
-            url: data.url,
-            method: data.method,
-            headers: data.requestHeaders || [],
-            body: data.requestBody ?? null,
+            url: url,
+            method: method,
+            headers: requestHeaders || [],
+            body: requestBody ?? null,
             env: backendRouter?.env || {},
             params: backendParams || {},
             onError: message => log("error", ["[server iframe]", message])
           });
           status = serverResponse.status;
           mime = serverResponse.headers.get("content-type") || mime;
-          body = data.method === "HEAD" ? null : await serverResponse.arrayBuffer();
+          body = method === "HEAD" ? null : await serverResponse.arrayBuffer();
           backendSource = null;
         }
       } catch (error) {
         status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
         log("error", ["[backend bridge] request processing failed", {
-          id: data.id,
-          path: data.path,
-          method: data.method,
+          id: id,
+          path: path,
+          method: method,
           message: error?.message || String(error),
           stack: error?.stack
         }]);
       }
       if (data.runId !== runId) return;
       log("info", ["[backend bridge] response", {
-        id: data.id,
-        path: data.path,
-        method: data.method,
+        id: id,
+        path: path,
+        method: method,
         status,
         hasBackendSource: typeof backendSource === "string",
         backendSourceLength: typeof backendSource === "string" ? backendSource.length : null
@@ -2806,7 +2814,7 @@ const init = async (context = {}) => {
         __webPlaygroundFetch: true,
         sessionId,
         runId: data.runId,
-        id: data.id,
+        id: id,
         status,
         body,
         headers: { "Content-Type": mime }
