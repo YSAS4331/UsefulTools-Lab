@@ -2695,10 +2695,10 @@ const init = async (context = {}) => {
     if (data.__webPlaygroundFetch === true) {
       const validation = validateClientFetchRequest(data, { sessionId, runId });
       if (!validation.ok) {
-        log("warn", ["[backend bridge] request rejected", { id: id, reason: validation.reason }]);
-        if (Number.isSafeInteger(id) && id > 0) {
+        log("warn", ["[backend bridge] request rejected", { id: data.id, reason: validation.reason }]);
+        if (Number.isSafeInteger(data.id) && data.id > 0) {
           clientSecure?.send({
-            __webPlaygroundFetch: true, sessionId, runId, id: id,
+            __webPlaygroundFetch: true, sessionId, runId, id: data.id,
             error: "Request rejected by parent validation."
           }).catch(error => log("error", ["[client secure channel]", error?.message || String(error)]));
         }
