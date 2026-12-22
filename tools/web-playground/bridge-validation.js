@@ -20,8 +20,17 @@ const validatePathSegments = pathname => {
       /%(?:2f|5c)/i.test(pathname)) return false;
   try {
     return pathname.split("/").every(segment => {
-      const decoded = decodeURIComponent(segment);
-      return decoded !== "." && decoded !== ".." &&
+      let decoded = segment;
+      for (let depth = 0; depth < 8; depth++) {
+        if (decoded === "." || decoded === ".." ||
+            /[\\/\u0000-\u001f\u007f]/.test(decoded)) return false;
+        if (!/%[0-9a-f]{2}/i.test(decoded)) return true;
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) return true;
+        decoded = next;
+      }
+      return !/%[0-9a-f]{2}/i.test(decoded) &&
+        decoded !== "." && decoded !== ".." &&
         !/[\\/\u0000-\u001f\u007f]/.test(decoded);
     });
   } catch {
