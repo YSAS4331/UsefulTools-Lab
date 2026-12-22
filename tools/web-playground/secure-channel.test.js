@@ -21,12 +21,20 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
   const sessionId = cryptoApi.randomUUID();
   const received = [];
   const errors = [];
+  const observedSequences = [];
   let capturedEnvelope = null;
 
   const capture = event => {
     const message = event.data;
     if (message?.__secureChannel === PROTOCOL && message.ciphertext instanceof ArrayBuffer) {
-      capturedEnvelope = message;
+      observedSequences.push(message.sequence);
+      if (message.sequence === 1 && !capturedEnvelope) {
+        capturedEnvelope = {
+          ...message,
+          nonce: message.nonce.slice(0),
+          ciphertext: message.ciphertext.slice(0)
+        };
+      }
     }
   };
 
@@ -38,7 +46,7 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
     runId: 77,
     role: "parent",
     cryptoApi,
-    onError: error => errors.push(String(error?.name || error))
+    onError: error => errors.push({ endpoint: "parent", name: error?.name, message: String(error?.message || error) })
   });
 
   const child = createSecureMessageChannel(channel.port2, {
@@ -47,7 +55,7 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
     role: "child",
     cryptoApi,
     onMessage: event => received.push(event.data),
-    onError: error => errors.push(String(error?.name || error))
+    onError: error => errors.push({ endpoint: "child", name: error?.name, message: String(error?.message || error) })
   });
 
   const results = [];
@@ -69,26 +77,38 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
       ...capturedEnvelope,
       sessionId: cryptoApi.randomUUID()
     });
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await new Promise(resolve => setTimeout(resolve, 50));
     assert(received.length === receivedBeforeInvalid, "Message with a different session ID was accepted.");
     results.push({ test: "Different-session message rejected", status: "PASS" });
 
     channel.port1.postMessage(capturedEnvelope);
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await new Promise(resolve => setTimeout(resolve, 50));
     assert(received.length === receivedBeforeInvalid, "Replayed message was accepted.");
     results.push({ test: "Replayed sequence rejected", status: "PASS" });
 
     const tamperedCiphertext = capturedEnvelope.ciphertext.slice(0);
     new Uint8Array(tamperedCiphertext)[0] ^= 1;
     const errorsBeforeTamper = errors.length;
+    const observedBeforeTamper = observedSequences.length;
     channel.port1.postMessage({
       ...capturedEnvelope,
       sequence: capturedEnvelope.sequence + 1,
       ciphertext: tamperedCiphertext
     });
-    await waitFor(() => errors.length > errorsBeforeTamper);
+    await waitFor(() => observedSequences.length > observedBeforeTamper, 1500);
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    const tamperErrors = errors.slice(errorsBeforeTamper);
+    assert(
+      tamperErrors.some(error => error.endpoint === "child"),
+      "Tampered ciphertext did not produce a child-side AES-GCM authentication error."
+    );
     assert(received.length === receivedBeforeInvalid, "Tampered ciphertext was accepted.");
-    results.push({ test: "Tampered ciphertext rejected by AES-GCM", status: "PASS" });
+    results.push({
+      test: "Tampered ciphertext rejected by AES-GCM",
+      status: "PASS",
+      error: tamperErrors.find(error => error.endpoint === "child")
+    });
 
     await parent.send({ test: "after-tamper", value: 2 });
     await waitFor(() => received.length === 2);
@@ -99,7 +119,8 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
       status: "PASS",
       passed: results.length,
       failed: 0,
-      results
+      results,
+      diagnostics: { observedSequences, errors }
     };
   } catch (error) {
     return {
@@ -107,7 +128,8 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
       passed: results.length,
       failed: 1,
       results,
-      error: String(error?.stack || error)
+      error: String(error?.stack || error),
+      diagnostics: { observedSequences, errors, receivedCount: received.length }
     };
   } finally {
     parent.close();
