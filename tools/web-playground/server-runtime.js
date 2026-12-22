@@ -6,6 +6,7 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
   let secure = null;
   let sessionId = null;
   const pending = new Set();
+  console.info("[server runtime] bootstrap executed");
   const send = message => {
     if (!secure || !sessionId) return;
     secure.send({ ...message, sessionId }).catch(error => console.error("[server secure channel]", error));
@@ -13,6 +14,12 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 
   const handleServerInit = event => {
     const data = event.data;
+    console.info("[server runtime] message received", {
+      type: data?.type,
+      hasSessionId: typeof data?.sessionId === "string",
+      ports: event.ports.length,
+      fromParent: event.source === parent
+    });
     if (port || event.source !== parent ||
         data?.type !== "playground-server:init" ||
         typeof data.sessionId !== "string" ||
@@ -135,6 +142,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
     }
   };
   const onFrameLoad = () => {
+    console.info("[server runtime] iframe loaded");
     if (disposed || channel) return;
     channel = new MessageChannel();
     secure = createSecureMessageChannel(channel.port1, {
@@ -142,6 +150,10 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
       onError: error => console.error("[server secure channel]", error)
     });
     secure.ready.catch(readyReject);
+    console.info("[server runtime] init posted", {
+      hasSessionId: Boolean(sessionId),
+      transferredPorts: 1
+    });
     frame.contentWindow.postMessage({
       type: "playground-server:init",
       sessionId
