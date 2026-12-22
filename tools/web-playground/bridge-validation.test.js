@@ -79,6 +79,38 @@ export const runBridgeValidationTests = () => {
       ...(passed ? {} : { expected, actual: result })
     };
   });
+  const mixedInvalid = validateClientFetchRequest(
+    makeRequest({
+      sessionId: "wrong-session",
+      runId: RUN_ID + 1,
+      method: "TRACE",
+      path: "/%252e%252e/private",
+      url: "https://example.com/%252e%252e/private"
+    }),
+    { sessionId: SESSION_ID, runId: RUN_ID }
+  );
+  results.push({
+    test: "Multiple invalid conditions rejected",
+    status: mixedInvalid.ok === false ? "PASS" : "FAIL",
+    ...(mixedInvalid.ok === false ? {} : { actual: mixedInvalid })
+  });
+
+  const invalidThenValid = [
+    validateClientFetchRequest(makeRequest({ path: "/%252e%252e/secret" }), {
+      sessionId: SESSION_ID, runId: RUN_ID
+    }),
+    validateClientFetchRequest(makeRequest({ id: 2, path: "/api/health", url: "https://playground.local/api/health" }), {
+      sessionId: SESSION_ID, runId: RUN_ID
+    })
+  ];
+  results.push({
+    test: "Valid request accepted after rejected invalid request",
+    status: invalidThenValid[0].ok === false && invalidThenValid[1].ok === true ? "PASS" : "FAIL",
+    ...(invalidThenValid[0].ok === false && invalidThenValid[1].ok === true ? {} : {
+      invalidResult: invalidThenValid[0], validResult: invalidThenValid[1]
+    })
+  });
+
   const passed = results.filter(result => result.status === "PASS").length;
   return {
     status: passed === results.length ? "PASS" : "FAIL",
