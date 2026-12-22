@@ -23,7 +23,9 @@ export const runBridgeIntegrationTests = async () => {
   const pendingResults = new Map();
   let nextRequestId = 0;
   let resolveClientReady;
+  let resolveClientFrameLoaded;
   const clientReady = new Promise(resolve => { resolveClientReady = resolve; });
+  const clientFrameLoaded = new Promise(resolve => { resolveClientFrameLoaded = resolve; });
 
   const record = (test, passed, details = {}) => {
     results.push({ test, status: passed ? "PASS" : "FAIL", ...details });
@@ -134,6 +136,7 @@ export const runBridgeIntegrationTests = async () => {
         },
         onError: error => console.error("[integration parent secure channel]", error)
       });
+      resolveClientFrameLoaded(true);
       clientFrame.contentWindow.postMessage({
         type: "playground-client:init",
         sessionId: SESSION_ID,
@@ -143,6 +146,8 @@ export const runBridgeIntegrationTests = async () => {
     clientFrame.srcdoc = clientBootstrap;
     document.body.append(clientFrame);
 
+    await withTimeout(clientFrameLoaded);
+    if (!parentSecure) throw new Error("Client frame loaded without initializing the parent secure channel.");
     await withTimeout(parentSecure.ready);
     await withTimeout(clientReady);
     record("Client-to-Parent encrypted handshake", true);
