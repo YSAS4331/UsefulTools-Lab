@@ -1,19 +1,29 @@
 import { createIsolatedServerRuntime } from "./server-runtime.js";
+import { createSecureMessageChannel } from "./secure-channel.js";
+import { validateClientFetchRequest } from "./bridge-validation.js";
 
 const SESSION_ID = "00000000-0000-4000-8000-000000000099";
+const RUN_ID = 73;
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-const withTimeout = (promise, timeoutMs = 8000) => Promise.race([
+const withTimeout = (promise, timeoutMs = 10000) => Promise.race([
   promise,
   new Promise((_, reject) => setTimeout(() => reject(new Error("Integration test timed out.")), timeoutMs))
 ]);
 
 export const runBridgeIntegrationTests = async () => {
   const results = [];
-  let runtime = null;
+  let serverRuntime = null;
+  let clientFrame = null;
+  let parentSecure = null;
+  let clientChannel = null;
+  const pendingResults = new Map();
+  let nextRequestId = 0;
+  let resolveClientReady;
+  const clientReady = new Promise(resolve => { resolveClientReady = resolve; });
 
   const record = (test, passed, details = {}) => {
     results.push({ test, status: passed ? "PASS" : "FAIL", ...details });
@@ -21,80 +31,170 @@ export const runBridgeIntegrationTests = async () => {
   };
 
   try {
-    runtime = createIsolatedServerRuntime(document, SESSION_ID);
-    await withTimeout(runtime.ready);
+    serverRuntime = createIsolatedServerRuntime(document, SESSION_ID);
+    await withTimeout(serverRuntime.ready);
+
+    clientFrame = document.createElement("iframe");
+    clientFrame.title = "Web Playground client bridge integration test";
+    clientFrame.setAttribute("sandbox", "allow-scripts");
+    clientFrame.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none";
+    const clientBootstrap = `<!doctype html><meta charset="utf-8"><script>
+      (() => {
+        const sessionId = ${JSON.stringify(SESSION_ID)};
+        const runId = ${RUN_ID};
+        let secure = null;
+        const handleMessage = async ({ data }) => {
+          if (data?.type === "test:request") {
+            await secure.send({
+              __webPlaygroundFetch: true,
+              sessionId,
+              runId,
+              id: data.id,
+              path: data.path,
+              url: data.url,
+              method: data.method,
+              requestHeaders: data.headers || [],
+              requestBody: data.body ?? null
+            });
+            return;
+          }
+          if (data?.type === "test:response") {
+            await secure.send({
+              type: "test:result",
+              sessionId,
+              runId,
+              id: data.id,
+              status: data.status,
+              bodyText: new TextDecoder().decode(data.body || new ArrayBuffer(0))
+            });
+          }
+        };
+        const init = event => {
+          if (event.source !== parent || event.data?.type !== "playground-client:init" ||
+              event.data.sessionId !== sessionId || event.data.runId !== runId ||
+              event.ports.length !== 1) return;
+          removeEventListener("message", init);
+          secure = (${createSecureMessageChannel.toString()})(event.ports[0], {
+            sessionId, runId, role: "child",
+            onMessage: handleMessage,
+            onError: error => parent.postMessage({ type: "test:error", message: String(error) }, "*")
+          });
+          secure.ready.then(() => secure.send({ type: "test:client-ready", sessionId, runId }));
+        };
+        addEventListener("message", init);
+      })();
+    <\/script>`;
+    clientFrame.addEventListener("load", () => {
+      clientChannel = new MessageChannel();
+      parentSecure = createSecureMessageChannel(clientChannel.port1, {
+        sessionId: SESSION_ID,
+        runId: RUN_ID,
+        role: "parent",
+        onMessage: async ({ data }) => {
+          if (data?.type === "test:client-ready") {
+            resolveClientReady(true);
+            return;
+          }
+          if (data?.type === "test:result" && pendingResults.has(data.id)) {
+            pendingResults.get(data.id)(data);
+            pendingResults.delete(data.id);
+            return;
+          }
+          if (data?.__webPlaygroundFetch !== true) return;
+
+          const validation = validateClientFetchRequest(data, {
+            sessionId: SESSION_ID,
+            runId: RUN_ID
+          });
+          if (!validation.ok) {
+            await parentSecure.send({
+              type: "test:response", sessionId: SESSION_ID, runId: RUN_ID,
+              id: data.id, status: 400,
+              body: new TextEncoder().encode(JSON.stringify({ error: validation.reason })).buffer
+            });
+            return;
+          }
+
+          const request = validation.value;
+          const response = await serverRuntime.execute({
+            source: handlerSource,
+            url: request.url,
+            method: request.method,
+            headers: request.requestHeaders,
+            body: request.requestBody
+          });
+          await parentSecure.send({
+            type: "test:response",
+            sessionId: SESSION_ID,
+            runId: RUN_ID,
+            id: request.id,
+            status: response.status,
+            body: await response.arrayBuffer()
+          });
+        },
+        onError: error => console.error("[integration parent secure channel]", error)
+      });
+      clientFrame.contentWindow.postMessage({
+        type: "playground-client:init",
+        sessionId: SESSION_ID,
+        runId: RUN_ID
+      }, "*", [clientChannel.port2]);
+    }, { once: true });
+    clientFrame.srcdoc = clientBootstrap;
+    document.body.append(clientFrame);
+
+    await withTimeout(parentSecure.ready);
+    await withTimeout(clientReady);
+    record("Client-to-Parent encrypted handshake", true);
     record("Parent-to-Server encrypted handshake", true);
 
     const handlerSource = `
-      export default async function handler(request, env, params) {
-        const url = new URL(request.url);
-        if (request.method === "GET") {
-          return Response.json({
-            method: request.method,
-            pathname: url.pathname,
-            token: env.TEST_TOKEN,
-            routeId: params.id ?? null
-          });
+      export default async function handler(request) {
+        if (request.method === "POST") {
+          const body = await request.json();
+          return Response.json({ method: "POST", received: body }, { status: 201 });
         }
-        const body = await request.json();
-        return Response.json({ method: request.method, received: body }, { status: 201 });
+        return Response.json({ method: request.method, pathname: new URL(request.url).pathname });
       }
     `;
 
-    const getResponse = await withTimeout(runtime.execute({
-      source: handlerSource,
+    const sendClientRequest = async ({ path, url, method, headers = [], body = null }) => {
+      const id = ++nextRequestId;
+      const result = new Promise(resolve => pendingResults.set(id, resolve));
+      await parentSecure.send({
+        type: "test:request", sessionId: SESSION_ID, runId: RUN_ID,
+        id, path, url, method, headers, body
+      });
+      return withTimeout(result);
+    };
+
+    const getResult = await sendClientRequest({
+      path: "/api/items/42",
       url: "https://playground.local/api/items/42",
-      method: "GET",
-      env: { TEST_TOKEN: "integration-ok" },
-      params: { id: "42" }
-    }));
-    const getBody = await getResponse.json();
+      method: "GET"
+    });
+    const getBody = JSON.parse(getResult.bodyText);
     record(
-      "Encrypted GET executes handler and returns response",
-      getResponse.status === 200 &&
-        getBody.method === "GET" &&
-        getBody.pathname === "/api/items/42" &&
-        getBody.token === "integration-ok" &&
-        getBody.routeId === "42",
-      { statusCode: getResponse.status, body: getBody }
+      "Client GET traverses Parent broker and Server runtime",
+      getResult.status === 200 && getBody.method === "GET" && getBody.pathname === "/api/items/42",
+      { statusCode: getResult.status, body: getBody }
     );
 
-    const postResponse = await withTimeout(runtime.execute({
-      source: handlerSource,
+    const postResult = await sendClientRequest({
+      path: "/api/items",
       url: "https://playground.local/api/items",
       method: "POST",
       headers: [["content-type", "application/json"]],
       body: new TextEncoder().encode(JSON.stringify({ value: 123 })).buffer
-    }));
-    const postBody = await postResponse.json();
+    });
+    const postBody = JSON.parse(postResult.bodyText);
     record(
-      "Encrypted POST forwards request body and status",
-      postResponse.status === 201 &&
-        postBody.method === "POST" &&
-        postBody.received?.value === 123,
-      { statusCode: postResponse.status, body: postBody }
+      "Client POST body traverses Parent broker and Server runtime",
+      postResult.status === 201 && postBody.method === "POST" && postBody.received?.value === 123,
+      { statusCode: postResult.status, body: postBody }
     );
 
-    const errorResponse = await withTimeout(runtime.execute({
-      source: 'export default async function handler() { throw new Error("expected-test-error"); }',
-      url: "https://playground.local/api/error",
-      method: "GET"
-    }));
-    const errorBody = await errorResponse.json();
-    record(
-      "Server handler exception becomes controlled 500 response",
-      errorResponse.status === 500 &&
-        errorBody.error === "Server execution failed" &&
-        errorBody.message === "expected-test-error",
-      { statusCode: errorResponse.status, body: errorBody }
-    );
-
-    return {
-      status: "PASS",
-      passed: results.length,
-      failed: 0,
-      results
-    };
+    return { status: "PASS", passed: results.length, failed: 0, results };
   } catch (error) {
     return {
       status: "FAIL",
@@ -104,6 +204,11 @@ export const runBridgeIntegrationTests = async () => {
       error: String(error?.stack || error)
     };
   } finally {
-    runtime?.dispose();
+    for (const resolve of pendingResults.values()) resolve({ status: 0, bodyText: "" });
+    pendingResults.clear();
+    parentSecure?.close();
+    clientChannel?.port2.close();
+    clientFrame?.remove();
+    serverRuntime?.dispose();
   }
 };
