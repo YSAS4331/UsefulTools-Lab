@@ -5,13 +5,20 @@ const PROTOCOL = "web-playground-secure-v1";
 const waitFor = async (predicate, timeoutMs = 3000) => {
   const started = Date.now();
   while (!predicate()) {
-    if (Date.now() - started > timeoutMs) throw new Error("Timed out waiting for secure-channel test condition.");
+    if (Date.now() - started > timeoutMs) {
+      throw new Error("Timed out waiting for secure-channel test condition.");
+    }
     await new Promise(resolve => setTimeout(resolve, 10));
   }
 };
 
+const assert = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+
 export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {}) => {
   const channel = new MessageChannel();
+  const sessionId = cryptoApi.randomUUID();
   const received = [];
   const errors = [];
   let capturedEnvelope = null;
@@ -27,20 +34,85 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
   channel.port2.start();
 
   const parent = createSecureMessageChannel(channel.port1, {
-    sessionId: cryptoApi.randomUUID(),
+    sessionId,
     runId: 77,
     role: "parent",
+    cryptoApi,
+    onError: error => errors.push(String(error?.name || error))
+  });
+
+  const child = createSecureMessageChannel(channel.port2, {
+    sessionId,
+    runId: 77,
+    role: "child",
     cryptoApi,
     onMessage: event => received.push(event.data),
     onError: error => errors.push(String(error?.name || error))
   });
 
-  const sessionId = parent ? undefined : undefined;
-  // Both endpoints must use the same session identifier.
-  // The identifier is retained separately so the test can craft invalid envelopes.
-  // (The channel endpoint itself never exposes its internal key material.)
-  parent.close();
-  channel.port2.close();
+  const results = [];
 
-  return { status: "ERROR", message: "Internal test setup error." };
+  try {
+    await Promise.race([
+      Promise.all([parent.ready, child.ready]),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Secure-channel handshake timed out.")), 5000))
+    ]);
+    results.push({ test: "ECDH handshake", status: "PASS" });
+
+    await parent.send({ test: "baseline", value: 1 });
+    await waitFor(() => received.length === 1 && capturedEnvelope !== null);
+    assert(received[0]?.test === "baseline", "Baseline encrypted message was not received.");
+    results.push({ test: "AES-GCM message delivery", status: "PASS" });
+
+    const receivedBeforeInvalid = received.length;
+    channel.port1.postMessage({
+      ...capturedEnvelope,
+      sessionId: cryptoApi.randomUUID()
+    });
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert(received.length === receivedBeforeInvalid, "Message with a different session ID was accepted.");
+    results.push({ test: "Different-session message rejected", status: "PASS" });
+
+    channel.port1.postMessage(capturedEnvelope);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert(received.length === receivedBeforeInvalid, "Replayed message was accepted.");
+    results.push({ test: "Replayed sequence rejected", status: "PASS" });
+
+    const tamperedCiphertext = capturedEnvelope.ciphertext.slice(0);
+    new Uint8Array(tamperedCiphertext)[0] ^= 1;
+    const errorsBeforeTamper = errors.length;
+    channel.port1.postMessage({
+      ...capturedEnvelope,
+      sequence: capturedEnvelope.sequence + 1,
+      ciphertext: tamperedCiphertext
+    });
+    await waitFor(() => errors.length > errorsBeforeTamper);
+    assert(received.length === receivedBeforeInvalid, "Tampered ciphertext was accepted.");
+    results.push({ test: "Tampered ciphertext rejected by AES-GCM", status: "PASS" });
+
+    await parent.send({ test: "after-tamper", value: 2 });
+    await waitFor(() => received.length === 2);
+    assert(received[1]?.test === "after-tamper", "Channel did not recover after rejecting tampered ciphertext.");
+    results.push({ test: "Valid message accepted after rejected tampering", status: "PASS" });
+
+    return {
+      status: "PASS",
+      passed: results.length,
+      failed: 0,
+      results
+    };
+  } catch (error) {
+    return {
+      status: "FAIL",
+      passed: results.length,
+      failed: 1,
+      results,
+      error: String(error?.stack || error)
+    };
+  } finally {
+    parent.close();
+    child.close();
+    channel.port1.close();
+    channel.port2.close();
+  }
 };
