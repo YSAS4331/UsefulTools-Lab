@@ -118,6 +118,43 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 })();
 <\/script>`;
 
+export const validateServerResponseEnvelope = data => {
+  const fail = reason => ({ ok: false, reason });
+  if (!data || typeof data !== "object") return fail("invalid-envelope");
+  if (!Number.isInteger(data.status) || data.status < 200 || data.status > 599) {
+    return fail("invalid-status");
+  }
+  if (!(data.body instanceof ArrayBuffer) || data.body.byteLength > 2 * 1024 * 1024) {
+    return fail("invalid-body");
+  }
+  if (typeof data.statusText !== "string" || data.statusText.length > 128 ||
+      /[\\x00-\\x08\\x0A-\\x1F\\x7F]/.test(data.statusText)) {
+    return fail("invalid-status-text");
+  }
+  if (!Array.isArray(data.headers) || data.headers.length > 100) {
+    return fail("invalid-headers");
+  }
+
+  const encoder = new TextEncoder();
+  let headerBytes = 0;
+  for (const entry of data.headers) {
+    if (!Array.isArray(entry) || entry.length !== 2 ||
+        typeof entry[0] !== "string" || typeof entry[1] !== "string") {
+      return fail("invalid-header-entry");
+    }
+    const [name, value] = entry;
+    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) {
+      return fail("invalid-header-name");
+    }
+    if (/[\\x00-\\x08\\x0A-\\x1F\\x7F]/.test(value)) {
+      return fail("invalid-header-value");
+    }
+    headerBytes += encoder.encode(name).byteLength + encoder.encode(value).byteLength;
+    if (headerBytes > 16 * 1024) return fail("headers-too-large");
+  }
+  return { ok: true };
+};
+
 export const createIsolatedServerRuntime = (ownerDocument = document, sessionId = crypto.randomUUID()) => {
   if (typeof sessionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
     throw new TypeError("A valid session UUID is required.");
@@ -152,10 +189,9 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
     const task = pending.get(data.id);
     if (!task) return;
     pending.delete(data.id);
-    if (!Number.isInteger(data.status) || data.status < 200 || data.status > 599 ||
-        !(data.body instanceof ArrayBuffer) || data.body.byteLength > MAX_RESPONSE_BYTES ||
-        !Array.isArray(data.headers) || data.headers.length > 100) {
-      task.reject(new TypeError("Invalid server response envelope."));
+    const validation = validateServerResponseEnvelope(data);
+    if (!validation.ok) {
+      task.reject(new TypeError("Invalid server response envelope: " + validation.reason));
       return;
     }
     if (data.error) task.onError?.(data.error);
@@ -163,7 +199,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
     try {
       task.resolve(new Response(noBodyStatus ? null : data.body, {
         status: data.status,
-        statusText: typeof data.statusText === "string" ? data.statusText.slice(0, 128) : "",
+        statusText: data.statusText,
         headers: data.headers
       }));
     } catch (error) {
