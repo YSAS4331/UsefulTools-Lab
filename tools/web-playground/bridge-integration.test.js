@@ -155,6 +155,9 @@ export const runBridgeIntegrationTests = async () => {
 
     const handlerSource = `
       export default async function handler(request) {
+        if (new URL(request.url).pathname === "/api/large") {
+          return new Response(new Uint8Array(2 * 1024 * 1024 + 1));
+        }
         if (request.method === "POST") {
           const body = await request.json();
           return Response.json({ method: "POST", received: body }, { status: 201 });
@@ -197,6 +200,20 @@ export const runBridgeIntegrationTests = async () => {
       "Client POST body traverses Parent broker and Server runtime",
       postResult.status === 201 && postBody.method === "POST" && postBody.received?.value === 123,
       { statusCode: postResult.status, body: postBody }
+    );
+
+    const largeResult = await sendClientRequest({
+      path: "/api/large",
+      url: "https://playground.local/api/large",
+      method: "GET"
+    });
+    const largeBody = JSON.parse(largeResult.bodyText);
+    record(
+      "Server response exceeding 2 MiB is rejected",
+      largeResult.status === 500 &&
+        largeBody.error === "Server execution failed" &&
+        largeBody.message === "Server response exceeds the 2 MiB limit.",
+      { statusCode: largeResult.status, body: largeBody }
     );
 
     return { status: "PASS", passed: results.length, failed: 0, results };
