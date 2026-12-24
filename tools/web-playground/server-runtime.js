@@ -6,6 +6,34 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
   let secure = null;
   let sessionId = null;
   const pending = new Set();
+  const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+  const readBoundedResponseBody = async response => {
+    if (!response.body) return new ArrayBuffer(0);
+    const reader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          await reader.cancel("Server response exceeds the 2 MiB limit.");
+          throw new RangeError("Server response exceeds the 2 MiB limit.");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const output = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      output.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return output.buffer;
+  };
   console.info("[server runtime] bootstrap executed");
   const send = message => {
     if (!secure || !sessionId) return;
@@ -56,7 +84,7 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
           Object.freeze(params && typeof params === "object" ? { ...params } : {})
         );
         if (!(response instanceof Response)) throw new TypeError("Server handler must return a Response.");
-        const responseBody = await response.arrayBuffer();
+        const responseBody = await readBoundedResponseBody(response);
         send({
           type: "playground-server:response",
           id,
@@ -101,6 +129,7 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
   frame.tabIndex = -1;
   frame.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0";
   const pending = new Map();
+  const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
   let nextId = 0;
   let readyResolve;
   let readyReject;
@@ -124,8 +153,8 @@ export const createIsolatedServerRuntime = (ownerDocument = document, sessionId 
     if (!task) return;
     pending.delete(data.id);
     if (!Number.isInteger(data.status) || data.status < 200 || data.status > 599 ||
-        !(data.body instanceof ArrayBuffer) || !Array.isArray(data.headers) ||
-        data.headers.length > 100) {
+        !(data.body instanceof ArrayBuffer) || data.body.byteLength > MAX_RESPONSE_BYTES ||
+        !Array.isArray(data.headers) || data.headers.length > 100) {
       task.reject(new TypeError("Invalid server response envelope."));
       return;
     }
