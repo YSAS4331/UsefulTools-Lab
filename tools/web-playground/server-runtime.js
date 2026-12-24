@@ -128,7 +128,7 @@ export const validateServerResponseEnvelope = data => {
     return fail("invalid-body");
   }
   if (typeof data.statusText !== "string" || data.statusText.length > 128 ||
-      /[\\x00-\\x08\\x0A-\\x1F\\x7F]/.test(data.statusText)) {
+      /[\x00-\x08\x0A-\x1F\x7F]/.test(data.statusText)) {
     return fail("invalid-status-text");
   }
   if (!Array.isArray(data.headers) || data.headers.length > 100) {
@@ -146,7 +146,7 @@ export const validateServerResponseEnvelope = data => {
     if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) {
       return fail("invalid-header-name");
     }
-    if (/[\\x00-\\x08\\x0A-\\x1F\\x7F]/.test(value)) {
+    if (/[\x00-\x08\x0A-\x1F\x7F]/.test(value)) {
       return fail("invalid-header-value");
     }
     headerBytes += encoder.encode(name).byteLength + encoder.encode(value).byteLength;
