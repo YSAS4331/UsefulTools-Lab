@@ -1,4 +1,5 @@
 import { createIsolatedServerRuntime } from "./server-runtime.js";
+import { validateServerResponseEnvelope } from "./server-runtime.js";
 import { createSecureMessageChannel } from "./secure-channel.js";
 import { validateClientFetchRequest } from "./bridge-validation.js";
 
@@ -152,6 +153,45 @@ export const runBridgeIntegrationTests = async () => {
     await withTimeout(clientReady);
     record("Client-to-Parent encrypted handshake", true);
     record("Parent-to-Server encrypted handshake", true);
+
+    const validEnvelope = {
+      status: 200,
+      statusText: "OK",
+      headers: [["content-type", "application/json"]],
+      body: new ArrayBuffer(0)
+    };
+    record(
+      "Valid Parent-side response envelope is accepted",
+      validateServerResponseEnvelope(validEnvelope).ok
+    );
+    record(
+      "Malformed response header name is rejected",
+      validateServerResponseEnvelope({
+        ...validEnvelope,
+        headers: [["bad header", "value"]]
+      }).reason === "invalid-header-name"
+    );
+    record(
+      "CRLF in response header value is rejected",
+      validateServerResponseEnvelope({
+        ...validEnvelope,
+        headers: [["x-test", "safe\\r\\nInjected: yes"]]
+      }).reason === "invalid-header-value"
+    );
+    record(
+      "Oversized response headers are rejected",
+      validateServerResponseEnvelope({
+        ...validEnvelope,
+        headers: [["x-test", "a".repeat(16 * 1024 + 1)]]
+      }).reason === "headers-too-large"
+    );
+    record(
+      "Invalid response status text is rejected",
+      validateServerResponseEnvelope({
+        ...validEnvelope,
+        statusText: "OK\\r\\nInjected"
+      }).reason === "invalid-status-text"
+    );
 
     const handlerSource = `
       export default async function handler(request) {
