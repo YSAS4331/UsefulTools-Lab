@@ -175,7 +175,7 @@ export const runBridgeIntegrationTests = async () => {
       "CRLF in response header value is rejected",
       validateServerResponseEnvelope({
         ...validEnvelope,
-        headers: [["x-test", "safe\\r\\nInjected: yes"]]
+        headers: [["x-test", "safe\r\nInjected: yes"]]
       }).reason === "invalid-header-value"
     );
     record(
@@ -189,7 +189,7 @@ export const runBridgeIntegrationTests = async () => {
       "Invalid response status text is rejected",
       validateServerResponseEnvelope({
         ...validEnvelope,
-        statusText: "OK\\r\\nInjected"
+        statusText: "OK\r\nInjected"
       }).reason === "invalid-status-text"
     );
 
