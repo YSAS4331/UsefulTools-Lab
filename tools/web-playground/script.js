@@ -1252,12 +1252,12 @@ const init = async (context = {}) => {
             onMessage: handleParentMessage,
             onError: error => console.error("[client secure channel]", error)
           });
-          nativeRemoveEventListener("message", handleClientInit);
+          nativeRemoveEventListener("message", handleClientInit, true);
           playgroundSecure.ready.then(() => {
             for (const message of pendingBridgeMessages.splice(0)) postToParent(message);
           }).catch(error => console.error("[client secure handshake]", error));
         };
-        nativeAddEventListener("message", handleClientInit);
+        nativeAddEventListener("message", handleClientInit, true);
         const playgroundPageOrigin = "https://playground.local";
         let playgroundCurrentPath = "/";
         const playgroundPageObjectUrls = new Set();
