@@ -118,6 +118,16 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 })();
 <\/script>`;
 
+const hasForbiddenControlCharacters = value => {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x08 || (code >= 0x0A && code <= 0x1F) || code === 0x7F) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const validateServerResponseEnvelope = data => {
   const fail = reason => ({ ok: false, reason });
   if (!data || typeof data !== "object") return fail("invalid-envelope");
@@ -128,7 +138,7 @@ export const validateServerResponseEnvelope = data => {
     return fail("invalid-body");
   }
   if (typeof data.statusText !== "string" || data.statusText.length > 128 ||
-      /[\x00-\x08\x0A-\x1F\x7F]/.test(data.statusText)) {
+      hasForbiddenControlCharacters(data.statusText)) {
     return fail("invalid-status-text");
   }
   if (!Array.isArray(data.headers) || data.headers.length > 100) {
@@ -146,7 +156,7 @@ export const validateServerResponseEnvelope = data => {
     if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) {
       return fail("invalid-header-name");
     }
-    if (/[\x00-\x08\x0A-\x1F\x7F]/.test(value)) {
+    if (hasForbiddenControlCharacters(value)) {
       return fail("invalid-header-value");
     }
     headerBytes += encoder.encode(name).byteLength + encoder.encode(value).byteLength;
