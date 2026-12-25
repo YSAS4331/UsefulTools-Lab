@@ -1,7 +1,13 @@
-import { createSecureMessageChannel } from "./secure-channel.js";
+import { createSecureMessageChannel, stopInitMessagePropagation } from "./secure-channel.js";
 
 const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 (() => {
+  const stopInitPropagation = (event => {
+  if (!event || typeof event.stopImmediatePropagation !== "function") {
+    throw new TypeError("Invalid initialization message event.");
+  }
+  event.stopImmediatePropagation();
+});
   let port = null;
   let secure = null;
   let sessionId = null;
@@ -55,6 +61,7 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
         event.ports.length !== 1 ||
         !event.ports[0]) return;
 
+    stopInitPropagation(event);
     sessionId = data.sessionId;
     port = event.ports[0];
     removeEventListener("message", handleServerInit);
