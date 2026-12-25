@@ -53,6 +53,8 @@ const cases = [
   ["GET body rejected", makeRequest({ requestBody: new ArrayBuffer(1) }), false],
   ["Malformed header rejected", makeRequest({ requestHeaders: [["bad header", "x"]] }), false],
   ["CRLF header rejected", makeRequest({ requestHeaders: [["x-test", "ok\r\nInjected: yes"]] }), false],
+  ["Control character in header rejected", makeRequest({ requestHeaders: [["x-test", "safe\u0001value"]] }), false],
+  ["UTF-8 oversized headers rejected", makeRequest({ requestHeaders: Array.from({ length: 3 }, (_, index) => ["x-test-" + index, "あ".repeat(8000)]) }), false],
   ["Forbidden host header rejected", makeRequest({ requestHeaders: [["host", "example.com"]] }), false],
   ["Too many headers rejected", makeRequest({
     requestHeaders: Array.from({ length: 101 }, (_, index) => ["x-test-" + index, "x"])
