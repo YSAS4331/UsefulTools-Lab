@@ -1,3 +1,10 @@
+export const stopInitMessagePropagation = event => {
+  if (!event || typeof event.stopImmediatePropagation !== "function") {
+    throw new TypeError("Invalid initialization message event.");
+  }
+  event.stopImmediatePropagation();
+};
+
 export const createSecureMessageChannel = (port, {
   sessionId, runId = 0, role, onMessage, onError = console.error, cryptoApi = crypto
 } = {}) => {
