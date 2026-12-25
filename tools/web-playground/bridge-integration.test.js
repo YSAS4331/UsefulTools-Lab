@@ -1,6 +1,6 @@
 import { createIsolatedServerRuntime } from "./server-runtime.js";
 import { validateServerResponseEnvelope } from "./server-runtime.js";
-import { createSecureMessageChannel } from "./secure-channel.js";
+import { createSecureMessageChannel, stopInitMessagePropagation } from "./secure-channel.js";
 import { validateClientFetchRequest } from "./bridge-validation.js";
 
 const SESSION_ID = "00000000-0000-4000-8000-000000000099";
@@ -34,6 +34,13 @@ export const runBridgeIntegrationTests = async () => {
   };
 
   try {
+    const initEventTarget = new EventTarget();
+    let laterListenerCalled = false;
+    initEventTarget.addEventListener("message", event => stopInitMessagePropagation(event));
+    initEventTarget.addEventListener("message", () => { laterListenerCalled = true; });
+    initEventTarget.dispatchEvent(new Event("message"));
+    record("Initialization event propagation is stopped", !laterListenerCalled);
+
     serverRuntime = createIsolatedServerRuntime(document, SESSION_ID);
     await withTimeout(serverRuntime.ready);
 
