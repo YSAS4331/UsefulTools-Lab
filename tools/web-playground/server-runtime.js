@@ -59,7 +59,7 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
     stopInitPropagation(event);
     sessionId = data.sessionId;
     port = event.ports[0];
-    removeEventListener("message", handleServerInit);
+    removeEventListener("message", handleServerInit, true);
     secure = (${createSecureMessageChannel.toString()})(port, {
       sessionId, runId: 0, role: "child",
       onMessage: async messageEvent => {
@@ -116,7 +116,7 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
     });
     secure.ready.then(() => send({ type: "playground-server:ready" })).catch(error => console.error("[server secure handshake]", error));
   };
-  addEventListener("message", handleServerInit);
+  addEventListener("message", handleServerInit, true);
 })();
 <\/script>`;
 
