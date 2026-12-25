@@ -1092,12 +1092,7 @@ const init = async (context = {}) => {
       const bridge = String.raw`<script>
         (() => {
         const bootstrapScript = document.currentScript;
-        const stopInitPropagation = (event => {
-  if (!event || typeof event.stopImmediatePropagation !== "function") {
-    throw new TypeError("Invalid initialization message event.");
-  }
-  event.stopImmediatePropagation();
-});
+        const stopInitPropagation = (${stopInitMessagePropagation.toString()});
         const nativeCrypto = window.crypto;
         const nativeSubtle = nativeCrypto.subtle;
         const playgroundCryptoApi = Object.freeze({
