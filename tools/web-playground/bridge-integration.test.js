@@ -36,8 +36,8 @@ export const runBridgeIntegrationTests = async () => {
   try {
     const initEventTarget = new EventTarget();
     let laterListenerCalled = false;
-    initEventTarget.addEventListener("message", event => stopInitMessagePropagation(event));
-    initEventTarget.addEventListener("message", () => { laterListenerCalled = true; });
+    initEventTarget.addEventListener("message", event => stopInitMessagePropagation(event), true);
+    initEventTarget.addEventListener("message", () => { laterListenerCalled = true; }, true);
     initEventTarget.dispatchEvent(new Event("message"));
     record("Initialization event propagation is stopped", !laterListenerCalled);
 
