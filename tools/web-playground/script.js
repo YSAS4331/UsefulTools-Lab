@@ -1,7 +1,7 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
 import { createBackendRouter } from "./backend-runtime.js";
 import { createIsolatedServerRuntime } from "./server-runtime.js";
-import { createSecureMessageChannel } from "./secure-channel.js";
+import { createSecureMessageChannel, stopInitMessagePropagation } from "./secure-channel.js";
 import { validateClientFetchRequest } from "./bridge-validation.js";
 import { enableModuleCompletionContext } from "./module-completion.js";
 import { loadToolComponents } from "/tools/components/loader.js";
@@ -1092,6 +1092,12 @@ const init = async (context = {}) => {
       const bridge = String.raw`<script>
         (() => {
         const bootstrapScript = document.currentScript;
+        const stopInitPropagation = (event => {
+  if (!event || typeof event.stopImmediatePropagation !== "function") {
+    throw new TypeError("Invalid initialization message event.");
+  }
+  event.stopImmediatePropagation();
+});
         const nativeCrypto = window.crypto;
         const nativeSubtle = nativeCrypto.subtle;
         const playgroundCryptoApi = Object.freeze({
@@ -1242,6 +1248,7 @@ const init = async (context = {}) => {
               event.ports.length !== 1 ||
               !event.ports[0]) return;
 
+          stopInitPropagation(event);
           const port = event.ports[0];
           playgroundPort = port;
           playgroundSecure = (${createSecureMessageChannel.toString()})(port, {
