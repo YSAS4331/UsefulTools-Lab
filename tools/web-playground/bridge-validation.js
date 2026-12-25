@@ -5,6 +5,7 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_HEADER_COUNT = 100;
 const MAX_HEADER_VALUE_LENGTH = 8192;
 const MAX_HEADER_BYTES = 64 * 1024;
+const encoder = new TextEncoder();
 const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 const FORBIDDEN_HEADERS = new Set([
   "connection", "content-length", "cookie", "host", "keep-alive",
@@ -92,10 +93,10 @@ export const validateClientFetchRequest = (data, { sessionId, runId } = {}) => {
     const lowerName = name.toLowerCase();
     if (!HEADER_NAME_PATTERN.test(name) || FORBIDDEN_HEADERS.has(lowerName) ||
         lowerName.startsWith("proxy-") || lowerName.startsWith("sec-") ||
-        value.length > MAX_HEADER_VALUE_LENGTH || /[\r\n\u0000]/.test(value)) {
+        value.length > MAX_HEADER_VALUE_LENGTH || /[\u0000-\u0008\u000A-\u001F\u007F]/.test(value)) {
       return reject("invalid-header-value");
     }
-    headerBytes += name.length + value.length;
+    headerBytes += encoder.encode(name).byteLength + encoder.encode(value).byteLength;
     if (headerBytes > MAX_HEADER_BYTES) return reject("headers-too-large");
     requestHeaders.push([name, value]);
   }
