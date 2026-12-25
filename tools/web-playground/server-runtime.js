@@ -2,12 +2,7 @@ import { createSecureMessageChannel, stopInitMessagePropagation } from "./secure
 
 const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 (() => {
-  const stopInitPropagation = (event => {
-  if (!event || typeof event.stopImmediatePropagation !== "function") {
-    throw new TypeError("Invalid initialization message event.");
-  }
-  event.stopImmediatePropagation();
-});
+  const stopInitPropagation = (${stopInitMessagePropagation.toString()});
   let port = null;
   let secure = null;
   let sessionId = null;
