@@ -1,4 +1,4 @@
-import { createSecureMessageChannel } from "./secure-channel.js";
+import { captureMessagePortApi, createSecureMessageChannel } from "./secure-channel.js";
 
 const PROTOCOL = "web-playground-secure-v1";
 
@@ -114,6 +114,40 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
     await waitFor(() => received.length === 2);
     assert(received[1]?.test === "after-tamper", "Channel did not recover after rejecting tampered ciphertext.");
     results.push({ test: "Valid message accepted after rejected tampering", status: "PASS" });
+
+    const capturedPortApi = captureMessagePortApi();
+    const originalPortMethods = {};
+    for (const method of ["addEventListener", "removeEventListener", "postMessage", "start", "close"]) {
+      originalPortMethods[method] = MessagePort.prototype[method];
+      MessagePort.prototype[method] = () => { throw new Error("Patched MessagePort method invoked."); };
+    }
+    const patchedChannel = new MessageChannel();
+    let patchedReceived = false;
+    let patchedParent, patchedChild;
+    try {
+      patchedParent = createSecureMessageChannel(patchedChannel.port1, {
+        sessionId: cryptoApi.randomUUID(), runId: 78, role: "parent", cryptoApi,
+        portApi: capturedPortApi
+      });
+      patchedChild = createSecureMessageChannel(patchedChannel.port2, {
+        sessionId: patchedParent ? undefined : "", runId: 78, role: "child", cryptoApi,
+        portApi: capturedPortApi,
+        onMessage: () => { patchedReceived = true; }
+      });
+    } finally {
+      for (const method of Object.keys(originalPortMethods)) MessagePort.prototype[method] = originalPortMethods[method];
+    }
+    try {
+      await Promise.all([patchedParent.ready, patchedChild.ready]);
+      await patchedParent.send({ test: "captured-port-api" });
+      await waitFor(() => patchedReceived);
+      results.push({ test: "Captured MessagePort methods survive prototype patching", status: "PASS" });
+    } finally {
+      patchedParent?.close();
+      patchedChild?.close();
+      patchedChannel.port1.close();
+      patchedChannel.port2.close();
+    }
 
     return {
       status: "PASS",
