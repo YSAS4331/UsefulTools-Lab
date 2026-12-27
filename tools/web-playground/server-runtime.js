@@ -3,6 +3,14 @@ import { createSecureMessageChannel, stopInitMessagePropagation } from "./secure
 const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
 (() => {
   const stopInitPropagation = (${stopInitMessagePropagation.toString()});
+  const nativeMessagePortPrototype = MessagePort.prototype;
+  const serverPortApi = Object.freeze({
+    addEventListener: nativeMessagePortPrototype.addEventListener,
+    removeEventListener: nativeMessagePortPrototype.removeEventListener,
+    postMessage: nativeMessagePortPrototype.postMessage,
+    start: nativeMessagePortPrototype.start,
+    close: nativeMessagePortPrototype.close
+  });
   let port = null;
   let secure = null;
   let sessionId = null;
@@ -61,7 +69,7 @@ const SERVER_FRAME_HTML = `<!doctype html><meta charset="utf-8"><script>
     port = event.ports[0];
     removeEventListener("message", handleServerInit, true);
     secure = (${createSecureMessageChannel.toString()})(port, {
-      sessionId, runId: 0, role: "child",
+      sessionId, runId: 0, role: "child", portApi: serverPortApi,
       onMessage: async messageEvent => {
       const request = messageEvent.data;
       if (request?.type !== "playground-server:execute" ||
