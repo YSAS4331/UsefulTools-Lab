@@ -1093,6 +1093,14 @@ const init = async (context = {}) => {
         (() => {
         const bootstrapScript = document.currentScript;
         const stopInitPropagation = (${stopInitMessagePropagation.toString()});
+        const nativeMessagePortPrototype = window.MessagePort.prototype;
+        const playgroundPortApi = Object.freeze({
+          addEventListener: nativeMessagePortPrototype.addEventListener,
+          removeEventListener: nativeMessagePortPrototype.removeEventListener,
+          postMessage: nativeMessagePortPrototype.postMessage,
+          start: nativeMessagePortPrototype.start,
+          close: nativeMessagePortPrototype.close
+        });
         const nativeCrypto = window.crypto;
         const nativeSubtle = nativeCrypto.subtle;
         const playgroundCryptoApi = Object.freeze({
@@ -1249,6 +1257,7 @@ const init = async (context = {}) => {
           playgroundSecure = (${createSecureMessageChannel.toString()})(port, {
             sessionId: playgroundSessionId, runId: playgroundRunId, role: "child",
             cryptoApi: playgroundCryptoApi,
+            portApi: playgroundPortApi,
             onMessage: handleParentMessage,
             onError: error => console.error("[client secure channel]", error)
           });
