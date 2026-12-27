@@ -5,22 +5,28 @@ export const stopInitMessagePropagation = event => {
   event.stopImmediatePropagation();
 };
 
+export const captureMessagePortApi = (MessagePortCtor = MessagePort) => {
+  const prototype = MessagePortCtor.prototype;
+  const api = Object.freeze({
+    addEventListener: prototype.addEventListener,
+    removeEventListener: prototype.removeEventListener,
+    postMessage: prototype.postMessage,
+    start: prototype.start,
+    close: prototype.close
+  });
+  for (const method of ["addEventListener", "removeEventListener", "postMessage", "start", "close"]) {
+    if (typeof api[method] !== "function") throw new TypeError("Invalid MessagePort API.");
+  }
+  return api;
+};
+
 export const createSecureMessageChannel = (port, {
   sessionId, runId = 0, role, onMessage, onError = console.error, cryptoApi = crypto, portApi
 } = {}) => {
   if (!port || !["parent", "child"].includes(role) || typeof sessionId !== "string") {
     throw new TypeError("Invalid secure channel options.");
   }
-  const nativePortApi = portApi || Object.freeze({
-    addEventListener: MessagePort.prototype.addEventListener,
-    removeEventListener: MessagePort.prototype.removeEventListener,
-    postMessage: MessagePort.prototype.postMessage,
-    start: MessagePort.prototype.start,
-    close: MessagePort.prototype.close
-  });
-  for (const method of ["addEventListener", "removeEventListener", "postMessage", "start", "close"]) {
-    if (typeof nativePortApi[method] !== "function") throw new TypeError("Invalid MessagePort API.");
-  }
+  const nativePortApi = portApi || captureMessagePortApi();
   const subtle = cryptoApi.subtle;
   const subtleGenerateKey = subtle.generateKey.bind(subtle);
   const subtleExportKey = subtle.exportKey.bind(subtle);
