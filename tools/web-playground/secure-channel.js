@@ -6,10 +6,20 @@ export const stopInitMessagePropagation = event => {
 };
 
 export const createSecureMessageChannel = (port, {
-  sessionId, runId = 0, role, onMessage, onError = console.error, cryptoApi = crypto
+  sessionId, runId = 0, role, onMessage, onError = console.error, cryptoApi = crypto, portApi
 } = {}) => {
   if (!port || !["parent", "child"].includes(role) || typeof sessionId !== "string") {
     throw new TypeError("Invalid secure channel options.");
+  }
+  const nativePortApi = portApi || Object.freeze({
+    addEventListener: MessagePort.prototype.addEventListener,
+    removeEventListener: MessagePort.prototype.removeEventListener,
+    postMessage: MessagePort.prototype.postMessage,
+    start: MessagePort.prototype.start,
+    close: MessagePort.prototype.close
+  });
+  for (const method of ["addEventListener", "removeEventListener", "postMessage", "start", "close"]) {
+    if (typeof nativePortApi[method] !== "function") throw new TypeError("Invalid MessagePort API.");
   }
   const subtle = cryptoApi.subtle;
   const subtleGenerateKey = subtle.generateKey.bind(subtle);
@@ -77,7 +87,7 @@ export const createSecureMessageChannel = (port, {
         name: "AES-GCM", iv: nonce, additionalData: aadFor(sequence, outboundDirection), tagLength: 128
       }, txKey, plaintext);
       txSequence = sequence;
-      port.postMessage({
+      nativePortApi.postMessage.call(port, {
         __secureChannel: protocol, sessionId, runId, sequence,
         nonce: nonce.buffer, ciphertext
       });
@@ -140,22 +150,22 @@ export const createSecureMessageChannel = (port, {
       );
       localReadyResolve();
       const publicKey = await subtleExportKey("jwk", localKeyPair.publicKey);
-      port.postMessage({ __secureChannel: "hello", protocol, sessionId, runId, publicKey });
+      nativePortApi.postMessage.call(port, { __secureChannel: "hello", protocol, sessionId, runId, publicKey });
     } catch (error) {
       localReadyReject(error);
       readyReject(error);
       onError?.(error);
     }
   };
-  port.addEventListener("message", onPortMessage);
-  port.start?.();
+  nativePortApi.addEventListener.call(port, "message", onPortMessage);
+  nativePortApi.start.call(port);
   start();
   return {
     ready, send,
     close() {
       disposed = true;
-      port.removeEventListener("message", onPortMessage);
-      port.close();
+      nativePortApi.removeEventListener.call(port, "message", onPortMessage);
+      nativePortApi.close.call(port);
     }
   };
 };
