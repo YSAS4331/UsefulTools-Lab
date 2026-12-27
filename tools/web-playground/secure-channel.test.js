@@ -122,15 +122,16 @@ export const runSecureChannelSecurityTests = async ({ cryptoApi = crypto } = {})
       MessagePort.prototype[method] = () => { throw new Error("Patched MessagePort method invoked."); };
     }
     const patchedChannel = new MessageChannel();
+    const patchedSessionId = cryptoApi.randomUUID();
     let patchedReceived = false;
     let patchedParent, patchedChild;
     try {
       patchedParent = createSecureMessageChannel(patchedChannel.port1, {
-        sessionId: cryptoApi.randomUUID(), runId: 78, role: "parent", cryptoApi,
+        sessionId: patchedSessionId, runId: 78, role: "parent", cryptoApi,
         portApi: capturedPortApi
       });
       patchedChild = createSecureMessageChannel(patchedChannel.port2, {
-        sessionId: patchedParent ? undefined : "", runId: 78, role: "child", cryptoApi,
+        sessionId: patchedSessionId, runId: 78, role: "child", cryptoApi,
         portApi: capturedPortApi,
         onMessage: () => { patchedReceived = true; }
       });
