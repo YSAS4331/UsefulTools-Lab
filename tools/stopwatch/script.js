@@ -25,10 +25,11 @@ export function init(){
     const hours=Math.floor(totalSeconds/3600);
     const minutes=Math.floor(totalSeconds%3600/60);
     const seconds=totalSeconds%60;
+    const ms=Math.floor(milliseconds%1000);
 
     return [hours,minutes,seconds]
       .map(value=>String(value).padStart(2,"0"))
-      .join(":");
+      .join(":")+"."+String(ms).padStart(3,"0");
   };
 
   const currentTime=()=>elapsed+(running?performance.now()-startedAt:0);
@@ -68,13 +69,13 @@ export function init(){
     running=false;
     cancelAnimationFrame(frame);
     elapsed=0;
-    time.textContent="00:00:00";
+    time.textContent="00:00:00.000";
     start.textContent="スタート";
     lap.disabled=true;
     laps.replaceChildren();
   },{signal});
 
-  time.textContent="00:00:00";
+  time.textContent="00:00:00.000";
   cleanup=()=>{
     running=false;
     cancelAnimationFrame(frame);
