@@ -28,6 +28,7 @@ jobs:
         run: |
           mkdir build
           cp -a assets components managers tools _headers build/
+          cp -a index.html 404.html sitemap.xml sitemap privacy terms build/
 
           find build -type f -name "*.html" | while read file; do
             html-minifier-terser \
