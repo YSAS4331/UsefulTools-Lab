@@ -1,1 +1,88 @@
-const $=s=>document.querySelector(s);let cleanup;export function init(){cleanup?.();const root=$("#tool.stopwatch");if(!root)return;const time=$("#sw-time",root),start=$("#sw-start",root),lap=$("#sw-lap",root),laps=$("#sw-laps",root),ctl=new AbortController(),signal=ctl.signal;let running=false,base=0,started=0,frame=0,last=0;const fmt=n=>{const cs=Math.floor(n/10)%100,sec=Math.floor(n/100)%60,min=Math.floor(n/6000);return String(min).padStart(2,"0")+":"+String(sec).padStart(2,"0")+"."+String(cs).padStart(2,"0")};const tick=now=>{if(!running)return;last=now;time.textContent=fmt(base+now-started);frame=requestAnimationFrame(tick)};start.addEventListener("click",()=>{if(running){base+=performance.now()-started;running=false;cancelAnimationFrame(frame);start.textContent="再開";lap.disabled=true}else{started=performance.now();running=true;start.textContent="一時停止";lap.disabled=false;frame=requestAnimationFrame(tick)}},{signal});lap.addEventListener("click",()=>{const li=document.createElement("li");li.textContent=fmt(base+performance.now()-started);laps.prepend(li)},{signal});$("#sw-reset",root).addEventListener("click",()=>{running=false;cancelAnimationFrame(frame);base=0;time.textContent="00:00.00";start.textContent="スタート";lap.disabled=true;laps.replaceChildren()},{signal});cleanup=()=>{cancelAnimationFrame(frame);ctl.abort()}}export function unmount(){cleanup?.();cleanup=null}
+const $=s=>document.querySelector(s);
+let cleanup;
+
+export function init(){
+  cleanup?.();
+
+  const root=$("#tool.stopwatch");
+  if(!root)return;
+
+  const time=$("#sw-time");
+  const start=$("#sw-start");
+  const lap=$("#sw-lap");
+  const laps=$("#sw-laps");
+  const reset=$("#sw-reset");
+  const ctl=new AbortController();
+  const signal=ctl.signal;
+
+  let running=false;
+  let elapsed=0;
+  let startedAt=0;
+  let frame=0;
+
+  const format=milliseconds=>{
+    const totalSeconds=Math.floor(milliseconds/1000);
+    const hours=Math.floor(totalSeconds/3600);
+    const minutes=Math.floor(totalSeconds%3600/60);
+    const seconds=totalSeconds%60;
+
+    return [hours,minutes,seconds]
+      .map(value=>String(value).padStart(2,"0"))
+      .join(":");
+  };
+
+  const currentTime=()=>elapsed+(running?performance.now()-startedAt:0);
+
+  const tick=()=>{
+    if(!running)return;
+    time.textContent=format(currentTime());
+    frame=requestAnimationFrame(tick);
+  };
+
+  start.addEventListener("click",()=>{
+    if(running){
+      elapsed=currentTime();
+      running=false;
+      cancelAnimationFrame(frame);
+      start.textContent="再開";
+      lap.disabled=true;
+      time.textContent=format(elapsed);
+      return;
+    }
+
+    startedAt=performance.now();
+    running=true;
+    start.textContent="一時停止";
+    lap.disabled=false;
+    tick();
+  },{signal});
+
+  lap.addEventListener("click",()=>{
+    if(!running)return;
+    const item=document.createElement("li");
+    item.textContent=format(currentTime());
+    laps.prepend(item);
+  },{signal});
+
+  reset.addEventListener("click",()=>{
+    running=false;
+    cancelAnimationFrame(frame);
+    elapsed=0;
+    time.textContent="00:00:00";
+    start.textContent="スタート";
+    lap.disabled=true;
+    laps.replaceChildren();
+  },{signal});
+
+  time.textContent="00:00:00";
+  cleanup=()=>{
+    running=false;
+    cancelAnimationFrame(frame);
+    ctl.abort();
+  };
+}
+
+export function unmount(){
+  cleanup?.();
+  cleanup=null;
+}
